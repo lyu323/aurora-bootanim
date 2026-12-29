@@ -22,15 +22,15 @@ B=$MOD/bin/bootanim.sh
 
 [ -f "$CONF" ] || CONF=$MOD/config/bootanim.conf
 get() { grep -E '^PRESET=' "$CONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d ' "\r'; }
-valid() { case "$1" in aurora|abyss|minimal) return 0 ;; *) return 1 ;; esac; }
-next() { case "$(get)" in aurora) echo abyss ;; abyss) echo minimal ;; *) echo aurora ;; esac; }
+valid() { case "$1" in aurora|abyss|minimal|nebula) return 0 ;; *) return 1 ;; esac; }
+next() { case "$(get)" in aurora) echo abyss ;; abyss) echo minimal ;; minimal) echo nebula ;; *) echo aurora ;; esac; }
 
 ACT=$(grep -E '^ACTION=' "$ACONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d ' "\r')
 [ -n "$ACT" ] || ACT=cycle
 CMD=${ACT%%:*}; ARG=${ACT#*:}; [ "$ARG" = "$ACT" ] && ARG=''
 
 echo "=========================================="
-echo " 极光开机动画 AuroraBootAnim v1.3.0"
+echo " 极光开机动画 AuroraBootAnim v1.4.0"
 echo " 执行动作：$ACT"
 echo "=========================================="
 case "$CMD" in

@@ -22,7 +22,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULE = os.path.join(ROOT, 'module')
-PRESETS = ['aurora', 'abyss', 'minimal']
+PRESETS = ['aurora', 'abyss', 'minimal', 'nebula']
 
 # 源目录内需要打进包的文本/配置文件（相对路径）
 SOURCES = [
@@ -31,12 +31,15 @@ SOURCES = [
     'uninstall.sh',
     'action.sh',
     'service.sh',
+    'boot-completed.sh',
     'bin/bootanim.sh',
     'bin/preview.sh',
     'bin/softboot.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
+    'icons/action.png',
+    'icons/webui.png',
 ]
 
 MAGISK_UPDATE_BINARY = '''#!/sbin/sh
@@ -65,7 +68,7 @@ def collect(outdir):
     items = []
 
     # 目录条目（显式写入，权限规范，避免 zip 工具自动生成的异常 external_attr）
-    for d in ['bin/', 'config/', 'presets/', 'system/', 'system/media/', 'webroot/']:
+    for d in ['bin/', 'config/', 'icons/', 'presets/', 'system/', 'system/media/', 'webroot/']:
         items.append((d, b'', True))
 
     for rel in SOURCES:
@@ -153,6 +156,13 @@ def selfcheck(path, magisk=False):
     assert 'ksu.exec' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec'
     assert 'ctl.restart zygote' in z.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力'
     assert 'SOFTBOOT_GUARD' in z.read('config/bootanim.conf').decode('utf-8','ignore'), '缺少守护开关'
+    assert 'boot-completed.sh' in names, '缺少开机完成钩子'
+    assert 'zygote_pid' in z.read('service.sh').decode('utf-8','ignore'), '守护缺少双信号判定'
+    assert 'guard.state' in z.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态'
+    assert '一键诊断' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板'
+    for ic in ['icons/action.png', 'icons/webui.png']:
+        assert ic in names and z.read(ic)[:8] == b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic
+    assert 'actionIcon=' in prop and 'webuiIcon=' in prop, 'module.prop 缺少按钮图标字段'
     # 防呆：包内其它 zip 绝不能含有 module.prop，避免用户解压后误刷
     for n in names:
         if n.endswith('.zip') and n.startswith('presets/'):

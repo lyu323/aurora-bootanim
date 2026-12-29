@@ -24,7 +24,7 @@ bad('android:testOnly' in tree, '清单含 testOnly')
 print('APK: 零权限/零联网/零后台组件/零 assets')
 
 # ---------- bootanimation.zip ----------
-PRESETS = ['aurora', 'abyss', 'minimal']
+PRESETS = ['aurora', 'abyss', 'minimal', 'nebula']
 for p in PRESETS:
     f = os.path.join(outdir, 'bootanimation-%s.zip' % p)
     bad(not os.path.isfile(f), '缺少 ' + f)
@@ -72,7 +72,7 @@ bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
              'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip',
-             'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'bin/softboot.sh']:
+             'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'boot-completed.sh', 'bin/softboot.sh']:
     bad(need not in mn, '模块缺少 ' + need)
 # ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
 bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
@@ -91,7 +91,7 @@ for n in mn:
     bad((mm >> 12) not in (0o10, 0o4), '条目疑似符号链接/特殊文件: %s mode=%s' % (n, oct(mm)))
 texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml', '.txt',
                                      '/update-binary', '/updater-script'))]
-allowed_bin = ('presets/', 'system/media/')
+allowed_bin = ('presets/', 'system/media/', 'icons/')
 other = [n for n in mn if n not in texts and not n.endswith('/') and not n.startswith(allowed_bin)]
 bad(bool(other), '模块含非白名单二进制: ' + repr(other))
 for p in PRESETS:
@@ -126,6 +126,13 @@ bad('updateJson=' not in prop, 'module.prop 缺少 updateJson（管理器「更�
 bad('ksu.exec' not in m.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec')
 bad('SOFTBOOT_GUARD' not in m.read('config/bootanim.conf').decode('utf-8','ignore'), '配置缺少守护开关')
 bad('ctl.restart zygote' not in m.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力')
+bad('boot-completed.sh' not in mn, '模块缺少 boot-completed.sh 官方开机完成钩子')
+bad('zygote_pid' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少双信号判定')
+bad('guard.state' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态')
+bad('一键诊断' not in m.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板')
+bad('actionIcon=' not in prop or 'webuiIcon=' not in prop, 'module.prop 缺少按钮图标字段')
+for ic in ['icons/action.png', 'icons/webui.png']:
+    bad(ic not in mn or m.read(ic)[:8] != b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic)
 # update.json 与模块版本一致
 import json as _json, os as _os
 up = _os.path.join(_os.path.dirname(os.path.abspath(__file__)), 'update.json')
@@ -140,5 +147,5 @@ for n in mn:
         import io as _io
         inner = zipfile.ZipFile(_io.BytesIO(m.read(n)))
         bad('module.prop' in inner.namelist(), '预设包含 module.prop，可能被误刷: ' + n)
-print('模块: KSU 官方规范（根目录 module.prop / 无 META-INF / 无符号链接 / 全 STORED）+ 3 套预设')
+print('模块: KSU 官方规范（根目录 module.prop / 无 META-INF / 无符号链接 / 全 STORED）+ %d 套预设' % len(PRESETS))
 print('全部检查通过')

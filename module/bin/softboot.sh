@@ -5,7 +5,7 @@
 # 再在后台等 zygote 回来后手动 ctl.start bootanim 播一次。脚本本体立刻返回，
 # 后台任务播完即退出，不留常驻服务。
 #
-# 用法: sh softboot.sh [aurora|abyss|minimal]
+# 用法: sh softboot.sh [aurora|abyss|minimal|nebula]
 set +e
 MOD=/data/adb/modules/aurora_bootanim
 CFG=/data/adb/aurora_bootanim
@@ -13,7 +13,7 @@ CONF=$CFG/bootanim.conf
 [ -f "$CONF" ] || CONF=$MOD/config/bootanim.conf
 get() { grep -E '^PRESET=' "$CONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d ' "\r'; }
 P=$1
-case "$P" in aurora|abyss|minimal) ;; *) P=$(get); case "$P" in aurora|abyss|minimal) ;; *) P=aurora ;; esac ;; esac
+case "$P" in aurora|abyss|minimal|nebula) ;; *) P=$(get); case "$P" in aurora|abyss|minimal|nebula) ;; *) P=aurora ;; esac ;; esac
 ZIP="$MOD/presets/bootanimation-$P.zip"
 [ -f "$ZIP" ] || { echo "预设缺失：$ZIP"; exit 1; }
 

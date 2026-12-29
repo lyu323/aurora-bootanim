@@ -11,10 +11,11 @@
   → 全分辨率 HUD 细线层（清晰） → 逐字符字距淡入标题
 - 加性/屏幕混合，避免过曝；PNG 仍 RGB 24 位，zip 仍 ZIP_STORED
 
-三套共用同一套电影级管线，配色与几何母题不同：
+四套共用同一套电影级管线，配色与几何母题不同：
   aurora  极光核心：青蓝紫 / 双螺旋能量流 / 六边晶核 / 极光绸带
   abyss   深渊脉冲：暗红金 / 心跳脉冲 / 破碎环 / 灰烬与裂隙
   minimal 新星诞生：冷白金 / 射线星爆 / 同心冲击波 / 轨道粒子
+  nebula  星云涡旋：紫粉青 / 三条对数螺旋臂 / 涡旋吸积环 / 46 星团闪烁
 """
 import io
 import math
@@ -48,6 +49,10 @@ TH = {
                     c1=(235, 250, 255), c2=(110, 220, 235), c3=(255, 200, 130),
                     hot=(255, 255, 255), txt=(170, 225, 235), label='AURORA BOOT',
                     sub='NOVA  GENESIS  /  30 FPS'),
+    'nebula': dict(top=(16, 10, 38), bot=(3, 4, 14),
+                   c1=(255, 120, 200), c2=(120, 150, 255), c3=(120, 245, 230),
+                   hot=(255, 235, 250), txt=(215, 160, 245), label='N E B U L A',
+                   sub='NEBULA  VORTEX  /  30 FPS'),
 }
 
 
@@ -80,14 +85,14 @@ def base(theme, ph, intro):
     cx, cy = 0.5, 0.44
     d2 = (xx - cx) ** 2 + (yy - cy) ** 2
     # 三层不同半径的中心辉光，轻柔，不引入噪点
-    for rad, amp, tint in [(0.16, 38, T['c1']), (0.065, 46, T['c2']), (0.018, 46, T['hot'])]:
+    for rad, amp, tint in [(0.16, 45, T['c1']), (0.065, 55, T['c2']), (0.018, 52, T['hot'])]:
         g = np.exp(-d2 / rad) * amp * (0.72 + 0.28 * np.sin(p))
         a += g[:, :, None] * np.array(tint, dtype=np.float32)[None, None, :] / 255.0
     # 斜向能量带（低频，PNG 友好）
     a += (np.sin(yy * 7.0 + p + xx * 2.4) * 2.6)[:, :, None]
     # 进场时整体压暗再抬起
-    a *= (0.35 + 0.65 * intro)
-    v = 1.0 - 0.52 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
+    a *= (0.45 + 0.55 * intro)
+    v = 1.0 - 0.40 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
     a *= v[:, :, None]
     return clamp8(a)
 
@@ -191,6 +196,38 @@ def glow_layer(theme, ph, intro):
                 + np.sin(x / w * 42 - p * 4) * 1.5) for x in range(0, w + 3, 3)]
         d.line(pts, fill=rgb(c1, 0.75), width=1)
 
+    elif theme == 'nebula':
+        # 三条对数螺旋星云臂（旋转 + 呼吸，整数倍周期保证无缝）
+        for k, col in enumerate([c1, c2, c3]):
+            pts = []
+            for j in range(42):
+                u = j / 41.0
+                a1 = u * 4.2 + k * TAU / 3 + p * (1 if k % 2 == 0 else -1) * 0.5
+                r = (6 + u * 78) * (0.86 + 0.14 * np.sin(p * 2 + k))
+                pts.append((cx + np.cos(a1) * r, cy + np.sin(a1) * r * 0.72))
+            for width, br in [(9, 0.13), (4, 0.34), (2, 0.95)]:
+                d.line(pts, fill=rgb(col, br * (0.5 + 0.5 * intro)), width=width)
+        # 涡旋吸积环（多段弧，半径随相位收缩又张开）
+        for k in range(4):
+            rr = (24 + 14 * k) * (0.8 + 0.2 * np.sin(p - k * 0.7))
+            a1 = np.degrees(p * (1 if k % 2 == 0 else -1) + k * 1.4)
+            d.arc((cx - rr, cy - rr, cx + rr, cy + rr), a1, a1 + 250,
+                  fill=rgb([c1, c2, c3, hot][k], 0.55), width=2)
+        # 星团闪烁（位置固定、亮度 2π 周期，不跳帧）
+        for i in range(46):
+            a0 = i * 2.399963
+            rad = (0.10 + 0.46 * ((i * 37 % 97) / 97.0)) * w
+            px = cx + np.cos(a0 + p * 0.25) * rad
+            py = cy + np.sin(a0 + p * 0.25) * rad * 0.78
+            br = 0.30 + 0.70 * (0.5 + 0.5 * np.sin(p * (1 + i % 3) + a0 * 4))
+            col = [c1, c2, c3, hot][i % 4]
+            rr = 0.8 + (i % 4) * 0.45
+            d.ellipse((px - rr, py - rr, px + rr, py + rr), fill=rgb(col, br))
+        # 核心双极喷流
+        ln = 34 * (0.6 + 0.4 * np.sin(p))
+        d.line([(cx, cy - ln), (cx, cy + ln)], fill=rgb(hot, 0.55), width=2)
+        d.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=rgb(hot, 0.9))
+
     else:  # minimal / 新星
         # 射线星爆（24 道，长度随相位周期变化）
         for i in range(24):
@@ -222,7 +259,7 @@ def glow_layer(theme, ph, intro):
     cr = 3 + 2 * flare
     d.ellipse((cx - cr, cy - cr, cx + cr, cy + cr), fill=rgb(hot, 0.9))
 
-    return L.resize((W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.15))
+    return L.resize((W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.95))
 
 
 def hud_layer(theme, ph, intro):
@@ -319,5 +356,5 @@ def build(theme, out):
 
 if __name__ == '__main__':
     outdir = sys.argv[1] if len(sys.argv) > 1 else 'out'
-    for th in ('aurora', 'abyss', 'minimal'):
+    for th in ('aurora', 'abyss', 'minimal', 'nebula'):
         build(th, os.path.join(outdir, 'bootanimation-%s.zip' % th))

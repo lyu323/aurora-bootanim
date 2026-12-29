@@ -22,16 +22,20 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - 全部脚本为文本：`module.prop` / `*.sh` / `*.conf` / `*.html` / META-INF 入口；
   `module.prop` 的 `updateJson` 是 KernelSU 官方可选元数据字段，**由管理器读取**用于显示
   「更新」按钮，模块脚本本身不联网；门禁对该 URL 行单独豁免，其余文本仍查 `http(s)://`
-  二进制内容**只有 3 套 `presets/bootanimation-*.zip`**（即动画 PNG 资源）
+  二进制内容**只有 4 套 `presets/bootanimation-*.zip`**（即动画 PNG 资源）与 2 个按钮图标 PNG
 - `customize.sh` 只在模块目录内准备 `system/media/bootanimation.zip`（systemless 覆盖），
   并把安装前原动画备份到 `/data/adb/aurora_bootanim/backup/`
-- `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal`，路径硬编码；`revert` 写回备份或删除覆盖文件
+- `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal|nebula`，路径硬编码；`revert` 写回备份或删除覆盖文件
 - `uninstall.sh` 只清理自身配置目录；系统分区从未被直接改写，模块移除即恢复
 - v1.3.0 起新增官方允许的 `service.sh`（late_start service，脚本无需 metamodule 即可工作）：
   开机时设置 `debug.bootanimation.path` 指向模块内预设做兜底；`SOFTBOOT_GUARD=1`（默认）
-  时再以每 3 秒一次 `getprop init.svc.zygote` 的极轻循环监听软重启，zygote 回来后
-  `ctl.start bootanim` 播一次。可用 `SOFTBOOT_GUARD=0` / WebUI 关闭，关闭后 service.sh
-  只设一次属性即退出。无 `post-fs-data.sh`，不新增二进制、不联网、不写系统分区
+  时再以每 3 秒一次 `getprop` 的极轻循环监听软重启。v1.4.0 改为**双信号**
+  （zygote pid 变化 / `init.svc.zygote` 恢复）+ 25s 冷却防重复播放；三档
+  `1` 常驻 / `2` 限时 10 分钟 / `0` 关闭（WebUI 可切），每 30s 写一次 `guard.state` 心跳。
+  关闭后 service.sh 只设一次属性即退出。无 `post-fs-data.sh`，不新增二进制、不联网、不写系统分区
+- `boot-completed.sh` 是官方标准模块文件：开机完成后补一次属性对齐并写 `boot.state`，非常驻
+- `icons/action.png` / `icons/webui.png` 由 `tools/gen_icons.py` 纯 PIL 绘制，对应
+  `module.prop` 的官方可选 `actionIcon` / `webuiIcon` 字段；门禁校验 PNG 头与字段存在性
 - `action.sh`（管理器「执行」按钮）与 `webroot/index.html`（WebUI，使用官方 `ksu.exec`）
   只调用本模块 `bin/` 下白名单脚本；动作配置 `ACTION=` 取值受白名单约束
   （`cycle` / `apply:*` / `preview:*` / `softboot:*` / `status`），预设名限定三套

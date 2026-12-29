@@ -21,7 +21,7 @@ jobs:
         run: |
           set -e
           mkdir -p sync
-          gh release download v1.3.0 -D sync
+          gh release download v1.4.0 -D sync
           (cd sync && sha256sum -c SHA256SUMS.txt)
           ls -l sync
       - name: Push to apk-assets branch
@@ -36,7 +36,7 @@ jobs:
           find . -maxdepth 2 -type f ! -path './.git/*' ! -path './sync/*' -delete
           mkdir -p assets
           mv sync/* assets/
-          printf '# apk-assets\n\n极光开机动画 v1.3.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
+          printf '# apk-assets\n\n极光开机动画 v1.4.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
           git add -f assets README.md
-          git commit -m "sync: v1.3.0 发布资产备用通道"
+          git commit -m "sync: v1.4.0 发布资产备用通道"
           git push -f origin apk-assets

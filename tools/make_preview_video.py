@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """生成极光开机动画预览视频（MP4 / H.264 / 30fps）。
 
-不引入任何外部素材、不联网：直接从三套 bootanimation.zip 里读 PNG 帧，
+不引入任何外部素材、不联网：直接从四套 bootanimation.zip 里读 PNG 帧，
 加纯代码绘制的片头/章节卡与交叉淡化转场，交给 ffmpeg 编码。
 章节卡只用 ASCII（PIL 内嵌字体无中文字形，避免豆腐块）。
 """
@@ -20,7 +20,8 @@ FONT_B = ImageFont.load_default(size=30)
 FONT_S = ImageFont.load_default(size=16)
 THEMES = [('aurora', 'A U R O R A', 'AURORA CORE  /  HELIX FLOW  /  HEX CORE', (127, 240, 198)),
           ('abyss', 'K S U Y U', 'ABYSS PULSE  /  HEARTBEAT  /  RIFT', (255, 100, 125)),
-          ('minimal', 'AURORA BOOT', 'NOVA GENESIS  /  RAY BURST  /  ORBIT', (150, 225, 240))]
+          ('minimal', 'AURORA BOOT', 'NOVA GENESIS  /  RAY BURST  /  ORBIT', (150, 225, 240)),
+          ('nebula', 'N E B U L A', 'NEBULA VORTEX  /  SPIRAL ARMS  /  CLUSTERS', (215, 160, 245))]
 
 
 def center(d, y, txt, font, fill):
@@ -65,7 +66,7 @@ def read_frames(z, part):
 
 def build(outdir, outmp4):
     seq = []
-    head = title_card('AURORA  BOOTANIM', 'THREE PRESETS  /  v1.2.0 SHOWCASE', (127, 240, 198))
+    head = title_card('AURORA  BOOTANIM', 'FOUR PRESETS  /  v1.4.0 SHOWCASE', (127, 240, 198))
     seq += [head] * 18
     last = head
 

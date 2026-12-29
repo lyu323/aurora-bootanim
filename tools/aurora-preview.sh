@@ -71,7 +71,7 @@ case "$SECS" in ''|*[!0-9]*) SECS=5 ;; esac
 [ "$SECS" -gt 30 ] && SECS=30
 
 case "$NAME" in
-  aurora|abyss|minimal) SRC="$MOD/presets/bootanimation-$NAME.zip" ;;
+  aurora|abyss|minimal|nebula) SRC="$MOD/presets/bootanimation-$NAME.zip" ;;
   *) SRC="$NAME" ;;
 esac
 

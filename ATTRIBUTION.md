@@ -123,3 +123,17 @@
   第二屏动画；这是脚本与属性层面的行为，不触碰 splash / boot 分区。
 
 以上均为只读资料与官方规范引用，本项目不含任何来自上游的二进制或闭源模块。
+
+## 按钮图标与开机完成钩子（v1.4.0 新增）
+
+- KernelSU 官方「模块开发指南」的 `module.prop` 格式列出 `actionIcon= (optional)` /
+  `webuiIcon= (optional)`，与 `updateJson=` 一样属于官方可选元数据字段。
+  → `tools/gen_icons.py` 用纯 PIL 生成 96×96 RGBA PNG，打包为 `icons/action.png`
+  （循环箭头 + 播放三角）与 `icons/webui.png`（菱形晶核），不引入外部素材。
+- 「元模块」文档列出的标准模块文件包含 `boot-completed.sh`（启动完成脚本），
+  与 `service.sh`（late_start service）同属官方支持的模块脚本形态。
+  → 本版 `boot-completed.sh` 在 `sys.boot_completed=1` 后补一次调试属性对齐并写 `boot.state`。
+- 「KernelSU Modules 发布流程」与 Developer Portal「Releasing」的
+  `updateJson` / `versionCode` 递增规则继续由 `check_safety.py` 门禁校验。
+
+以上均为只读资料与官方规范引用，本项目不含任何来自上游的二进制或闭源模块。

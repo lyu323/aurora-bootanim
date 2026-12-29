@@ -8,17 +8,33 @@ SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/data/workspace/v44/sdk}}
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
 AJ="$SDK/platforms/android-34/android.jar"
 [[ -x "$BT/aapt2" && -f "$AJ" ]] || { echo "缺少 build-tools / android-34"; exit 1; }
-VER=${APP_VERSION:-v1.3.0}
+VER=${APP_VERSION:-v1.4.0}
 OUT="$HERE/out"
 WORK=$(mktemp -d "${TMPDIR:-/dev/shm}/auroraboot.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK"/{compiled,classes,dex,gen,module/presets} "$OUT"
 export LD_LIBRARY_PATH="$BT/lib:${LD_LIBRARY_PATH:-}"
 
-echo "[1/6] 生成三套开机动画帧"
+# 门禁前生成 update.json，保证版本一致
+# update.json：管理器读 module.prop 的 updateJson 后显示「更新」按钮
+python3 - "$HERE" "$OUT" "$VER" <<'PY'
+import json, re, sys, os
+here, out, ver = sys.argv[1], sys.argv[2], sys.argv[3]
+prop = open(os.path.join(here,'module/module.prop'), encoding='utf-8').read()
+vc = int(re.search(r'^versionCode=([0-9]+)$', prop, re.M).group(1))
+u = {"version": ver, "versionCode": vc,
+     "zipUrl": "https://github.com/lyu323/aurora-bootanim/releases/download/%s/FLASH-THIS-AuroraBootAnim-%s.zip" % (ver, ver),
+     "changelog": "https://raw.githubusercontent.com/lyu323/aurora-bootanim/main/RELEASE_NOTES.md"}
+s = json.dumps(u, ensure_ascii=False, indent=2) + '\n'
+for d in (out, here):
+    open(os.path.join(d, 'update.json'), 'w', encoding='utf-8').write(s)
+print('update.json ->', u['versionCode'], u['zipUrl'])
+PY
+echo "[1/6] 生成四套开机动画帧 + 按钮图标"
 python3 "$HERE/tools/gen_frames.py" "$OUT"
+python3 "$HERE/tools/gen_icons.py" "$HERE/module/icons"
 cp -r "$HERE/module/." "$WORK/module/"
-# 三套预设共 50MB+，不复制进 tmpfs（CI runner /dev/shm 仅 64MB），改用硬链接单独打包
+# 四套预设共 50MB+，不复制进 tmpfs（CI runner /dev/shm 仅 64MB），改用硬链接单独打包
 
 echo "[2/6] 编译预览 APK"
 "$BT/aapt2" compile --dir "$HERE/src/res" -o "$WORK/compiled/res.zip"
@@ -61,25 +77,11 @@ cp "$HERE/tools/verify_module.sh" "$OUT/verify_module.sh"
 
 echo "[6/6] 更新检查入口 + 防呆化交付命名 + 落盘"
 cp "$APK" "$OUT/"
-# update.json：管理器读 module.prop 的 updateJson 后显示「更新」按钮
-python3 - "$HERE" "$OUT" "$VER" <<'PY'
-import json, re, sys, os
-here, out, ver = sys.argv[1], sys.argv[2], sys.argv[3]
-prop = open(os.path.join(here,'module/module.prop'), encoding='utf-8').read()
-vc = int(re.search(r'^versionCode=([0-9]+)$', prop, re.M).group(1))
-u = {"version": ver, "versionCode": vc,
-     "zipUrl": "https://github.com/lyu323/aurora-bootanim/releases/download/%s/FLASH-THIS-AuroraBootAnim-%s.zip" % (ver, ver),
-     "changelog": "https://raw.githubusercontent.com/lyu323/aurora-bootanim/main/RELEASE_NOTES.md"}
-s = json.dumps(u, ensure_ascii=False, indent=2) + '\n'
-for d in (out, here):
-    open(os.path.join(d, 'update.json'), 'w', encoding='utf-8').write(s)
-print('update.json ->', u['versionCode'], u['zipUrl'])
-PY
 # 唯一可刷包：名字直接写死 FLASH-THIS；其余 zip 一律 NOT-A-MODULE 前缀
 FLASH="$OUT/FLASH-THIS-AuroraBootAnim-$VER.zip"
 cp "$ZIP" "$FLASH"
 cp "$OUT/AuroraBootAnim-$VER-module-magisk.zip" "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip"
-for p in aurora abyss minimal; do
+for p in aurora abyss minimal nebula; do
   cp "$OUT/bootanimation-$p.zip" "$OUT/NOT-A-MODULE-bootanimation-$p.zip"
 done
 # 全集包（明确不可刷）+ 根目录醒目说明
@@ -88,7 +90,7 @@ PACK="$OUT/.bundle"; rm -rf "$PACK"; mkdir -p "$PACK"
 cp "$OUT/AuroraBootAnim-$VER-preview.mp4" "$OUT/AuroraBootAnim-$VER-preview.apk" \
    "$OUT/aurora-preview.sh" "$OUT/verify_module.sh" "$OUT/update.json" \
    "$OUT/NOT-A-MODULE-bootanimation-aurora.zip" "$OUT/NOT-A-MODULE-bootanimation-abyss.zip" \
-   "$OUT/NOT-A-MODULE-bootanimation-minimal.zip" \
+   "$OUT/NOT-A-MODULE-bootanimation-minimal.zip" "$OUT/NOT-A-MODULE-bootanimation-nebula.zip" \
    "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip" "$PACK/"
 cp "$HERE/module/HOW_TO_FLASH.txt" "$PACK/000-先读我-DO-NOT-FLASH.txt"
 printf '%s\n' '本压缩包是「取文件用的全集包」，根目录没有 module.prop，' \

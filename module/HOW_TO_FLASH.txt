@@ -13,41 +13,48 @@
 3. 不要刷 bootanimation-*.zip：那是动画素材，不是模块。
 
 【本包结构（KSU 官方规范）】
-module.prop                          根目录、精确名、LF、六必需字段 + updateJson
+module.prop                          根目录、精确名、LF、六必需字段
+                                     + actionIcon / webuiIcon / updateJson
 customize.sh / uninstall.sh           安装与卸载钩子
 action.sh                            管理器「执行」▶ 按钮（默认轮换并预览 5 秒）
-service.sh                           开机兜底 + 软重启守护（可关）
+service.sh                           开机兜底 + 软重启双信号守护（三档可切）
+boot-completed.sh                    官方开机完成钩子：补一次属性对齐、写 boot.state
 HOW_TO_FLASH.txt                     本说明
 bin/bootanim.sh  bin/preview.sh      切换 / 即时预览
 bin/softboot.sh                      软重启并播放一次
 config/bootanim.conf                 PRESET= 与 SOFTBOOT_GUARD=
-webroot/index.html                   模块 WebUI（< > 打开，可直接点选三套动画）
-presets/*.zip                        三套动画素材（不含 module.prop）
+webroot/index.html                   模块 WebUI（< > 打开，可直接点选四套动画 + 一键诊断）
+icons/action.png icons/webui.png     管理器「执行」「打开」按钮图标
+presets/*.zip                        四套动画素材（不含 module.prop）
 system/media/bootanimation.zip       安装即生效的 systemless 覆盖文件
 
-【怎么自定义切换哪个动画】（v1.3.0）
-方式一：模块卡片点「< > 打开」进 WebUI，点任意一套的
-        「设为开机动画 / 立即预览 / 软重启并播放」，还能设置「▶执行」按钮的动作、守护开关。
-方式二：模块卡片点「▶ 执行」，默认轮换到下一套并预览 5 秒；
+【怎么自定义切换哪个动画】
+方式一：模块卡片点「< > 打开」进 WebUI，四套卡片各自
+        「设为开机动画 / 立即预览 / 软重启并播放」；另有「一键诊断」、
+        守护 开/限时/关、校验、还原、状态、设「▶执行」动作。
+方式二：模块卡片点「▶ 执行」，默认轮换到下一套并预览 5 秒
+        （aurora→abyss→minimal→nebula→aurora）；
         改 /data/adb/aurora_bootanim/action.conf 的 ACTION= 可固定动作
-        （cycle / apply:abyss / preview:minimal:8 / softboot:abyss / status）。
-方式三：终端 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss
-        （status / verify / revert / preview 亦可）。
+        （cycle / apply:nebula / preview:minimal:8 / softboot:abyss / status）。
+方式三：终端 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply nebula
+        （status / verify / revert / preview / list 亦可）。
 更新检查：module.prop 配了 updateJson，管理器会自动显示「更新」按钮。
 
 【为什么之前开机/软重启还是原厂动画】
 第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了；
 本模块只换第二屏 bootanimation。KSU 3.x 的 system/ 挂载依赖 metamodule，
-没装时 systemless 覆盖不生效 → 本版 service.sh 用 AOSP 调试属性
-debug.bootanimation.path 指向模块内预设做兜底，无需 metamodule 也能生效。
+没装时 systemless 覆盖不生效 → service.sh 用 AOSP 调试属性
+debug.bootanimation.path 指向模块内预设做兜底，boot-completed.sh 再补一次，无需 metamodule。
 软重启（ctl.restart zygote）不重走开机流程，bootanim 不会自动拉起 →
-service.sh 的轻量守护检测到 zygote 回来后手动 ctl.start bootanim 播一次；
-也可主动执行 bin/softboot.sh 或在 WebUI 点「软重启并播放」。
-守护可在 WebUI 或 config 的 SOFTBOOT_GUARD=0 关闭。
+service.sh 的双信号守护（zygote pid 变化 / init.svc.zygote 恢复）检测后手动
+ctl.start bootanim 播一次，带 25s 冷却防重复；也可主动执行 bin/softboot.sh
+或在 WebUI 点「软重启并播放」。守护三档：
+  SOFTBOOT_GUARD=1 常驻（默认）/ 2 限时开机后10分钟 / 0 关闭（WebUI 可切）
+心跳写 /data/adb/aurora_bootanim/guard.state，WebUI「一键诊断」会读。
 
 【刷完】
 重启设备生效。KernelSU 3.x 需 metamodule 才挂 system/，但本版有调试属性兜底。
 若厂商 ROM 有系统校验，可用临时 root 即时预览通道：
-  sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
+  sh /data/adb/modules/aurora_bootanim/bin/preview.sh nebula 5
 只替换第二屏开机动画，不动第一屏 splash、不刷 boot、不改系统分区。
 OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块并重启。

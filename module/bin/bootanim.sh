@@ -14,7 +14,7 @@ log() { printf '%s %s\n' "$(date '+%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null;
 get() { grep -E "^PRESET=" "$CONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d ' "\r'; }
 
 valid() {
-  case "$1" in aurora|abyss|minimal) return 0 ;; *) return 1 ;; esac
+  case "$1" in aurora|abyss|minimal|nebula) return 0 ;; *) return 1 ;; esac
 }
 
 preset_zip() { echo "$MOD/presets/bootanimation-$1.zip"; }
@@ -65,7 +65,7 @@ status() {
   echo "system_file=$([ -f /system/media/bootanimation.zip ] && wc -c < /system/media/bootanimation.zip || echo 不存在)"
   echo "backup=$([ -f "$BACKUP/bootanimation.zip" ] && echo 已保存 || echo 无（系统本无动画）)"
   echo "presets:"
-  for p in aurora abyss minimal; do
+  for p in aurora abyss minimal nebula; do
     f=$(preset_zip "$p"); [ -f "$f" ] && echo "  $p $(wc -c < "$f") bytes" || echo "  $p 缺失"
   done
   [ -f "$LOG" ] && tail -n 8 "$LOG"
@@ -75,8 +75,8 @@ case "$1" in
   apply) apply "$2" ;;
   revert) revert ;;
   status) status ;;
-  list) echo "aurora abyss minimal" ;;
-  verify) for p in aurora abyss minimal; do verify "$(preset_zip "$p")"; done ;;
+  list) echo "aurora abyss minimal nebula" ;;
+  verify) for p in aurora abyss minimal nebula; do verify "$(preset_zip "$p")"; done ;;
   preview) shift; sh "$MOD/bin/preview.sh" "$@" ;;
-  *) echo "usage: bootanim.sh apply [aurora|abyss|minimal] | revert | status | list | verify | preview <preset|zip> [secs]" ;;
+  *) echo "usage: bootanim.sh apply [aurora|abyss|minimal|nebula] | revert | status | list | verify | preview <preset|zip> [secs]" ;;
 esac
