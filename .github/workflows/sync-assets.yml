@@ -1,0 +1,42 @@
+name: Sync release assets to apk-assets branch
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download current release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p sync
+          gh release download v1.0.0 -D sync
+          (cd sync && sha256sum -c SHA256SUMS.txt)
+          ls -l sync
+      - name: Push to apk-assets branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan apk-assets
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -maxdepth 2 -type f ! -path './.git/*' ! -path './sync/*' -delete
+          mkdir -p assets
+          mv sync/* assets/
+          printf '# apk-assets\n\n极光开机动画 v1.0.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
+          git add -f assets README.md
+          git commit -m "sync: v1.0.0 发布资产备用通道"
+          git push -f origin apk-assets
