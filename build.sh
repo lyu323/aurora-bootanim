@@ -18,7 +18,7 @@ export LD_LIBRARY_PATH="$BT/lib:${LD_LIBRARY_PATH:-}"
 echo "[1/6] 生成三套开机动画帧"
 python3 "$HERE/tools/gen_frames.py" "$OUT"
 cp -r "$HERE/module/." "$WORK/module/"
-cp "$OUT"/bootanimation-*.zip "$WORK/module/presets/"
+# 三套预设共 50MB+，不复制进 tmpfs（CI runner /dev/shm 仅 64MB），改用硬链接单独打包
 
 echo "[2/6] 编译预览 APK"
 "$BT/aapt2" compile --dir "$HERE/src/res" -o "$WORK/compiled/res.zip"
@@ -49,7 +49,13 @@ APK="$WORK/AuroraBootAnim-$VER-preview.apk"
 
 echo "[3/6] 打包模块 zip"
 ZIP="$OUT/AuroraBootAnim-$VER-module.zip"  # 52MB，tmpfs 放不下，直接落工作区
-(cd "$WORK/module" && zip -q -r -X -0 "$ZIP" . -x '.*' -x '__MACOSX/*')
+(cd "$WORK/module" && zip -q -r -X -0 "$ZIP" . -x '.*' -x '__MACOSX/*' -x 'presets/*')
+mkdir -p "$OUT/.pack/presets"
+for p in aurora abyss minimal; do
+  ln -sf "$OUT/bootanimation-$p.zip" "$OUT/.pack/presets/bootanimation-$p.zip"
+done
+(cd "$OUT/.pack" && zip -q -r -X -0 "$ZIP" presets)
+rm -rf "$OUT/.pack"
 
 echo "[4/6] 安全与格式门禁"
 python3 "$HERE/check_safety.py" "$APK" "$ZIP" "$BT" "$OUT" "$HERE"
