@@ -25,7 +25,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
 /**
- * 极光开机动画预览器：纯 framework Canvas 实时重绘三套动画，与 bootanimation.zip 的
+ * 极光开机动画预览器：纯 framework Canvas 实时重绘四套动画，与 bootanimation.zip 的
  * 帧生成器（tools/gen_frames.py）视觉一致。零权限、零联网、零 assets、无后台服务。
  */
 public final class MainActivity extends Activity {
@@ -36,9 +36,9 @@ public final class MainActivity extends Activity {
     private PreviewView preview;
     private TextView info, liveState;
     private boolean busy = false;
-    private int theme = 0; // 0 aurora / 1 abyss / 2 minimal
-    private static final String[] NAMES = {"极光晶核", "深渊心跳", "极简环"};
-    private static final String[] KEYS = {"aurora", "abyss", "minimal"};
+    private int theme = 0; // 0 aurora / 1 abyss / 2 minimal / 3 nebula
+    private static final String[] NAMES = {"极光晶核", "深渊心跳", "新星诞生", "星云涡旋"};
+    private static final String[] KEYS = {"aurora", "abyss", "minimal", "nebula"};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
         TextView title = text("极光开机动画", 22f, 0xFFF2F8FC);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         box.addView(title);
-        TextView sub = text("AuroraBootAnim · 3 套预览 · 纯本地绘制", 10f, 0xFFA9C6D2);
+        TextView sub = text("AuroraBootAnim · 4 套预览 · 纯本地绘制", 10f, 0xFFA9C6D2);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(14);
         box.addView(sub, lp);
@@ -138,9 +138,10 @@ public final class MainActivity extends Activity {
 
     private String hint(int p) {
         switch (p) {
-            case 1: return "深渊心跳 · 暗红渐变 / 濒死心跳血月 / 灰烬雨 / 裂隙；part0 进场 36 帧，part1 循环 24 帧。";
-            case 2: return "极简环 · 深空底 / 双色渐次点亮圆环 / 中心光点；体积最小，低配机首帧最快。";
-            default: return "极光晶核 · 双色极光丝带 / 菱形晶核 / 星点；360×800 等比、30fps / 96 帧，part0 进场、part1 无缝循环直到系统就绪。";
+            case 1: return "深渊心跳 · 暗红渐变 / 心跳破碎环 / 血月裂隙 / 心电波形；360×800、30fps、96 帧（进场 36 + 无缝循环 60）。";
+            case 2: return "新星诞生 · 24 道射线星爆 / 同心环 / 冷白金扫描光带；体积最小，低配机首帧最快。";
+            case 3: return "星云涡旋 · 三条对数螺旋臂 / 涡旋吸积环 / 46 星团闪烁；紫青渐变，循环首尾严格连续。";
+            default: return "极光晶核 · 双螺旋能量流 / 六边晶核 / 青蓝紫绸带；360×800 等比、30fps / 96 帧，part0 进场、part1 无缝循环直到系统就绪。";
         }
     }
 
@@ -245,7 +246,8 @@ public final class MainActivity extends Activity {
                 if (mode == 3) {
                     cmd = "echo UID=$(id -u); echo PATH=$(getprop debug.bootanimation.path); "
                             + "echo SVC=$(getprop init.svc.bootanim); "
-                            + "echo MOD=$([ -f /data/adb/modules/aurora_bootanim/bin/preview.sh ] && echo yes || echo no)";
+                            + "echo MOD=$([ -f /data/adb/modules/aurora_bootanim/bin/preview.sh ] && echo yes || echo no); "
+                            + "echo GUARD=$([ -f /data/adb/aurora_bootanim/guard.state ] && cat /data/adb/aurora_bootanim/guard.state || echo 无)";
                 } else if (mode == 1) {
                     cmd = "setprop service.bootanim.exit 1; setprop debug.bootanimation.path ''; echo stopped";
                 } else {
@@ -270,7 +272,8 @@ public final class MainActivity extends Activity {
                         if (s.isEmpty()) s = "未获得 root shell（临时授权即可，无需刷模块）";
                         if (mode == 3) {
                             s = s.replace("UID=", "root 身份：").replace("PATH=", "调试动画路径：")
-                                 .replace("SVC=", "bootanim 服务：").replace("MOD=", "模块脚本：");
+                                 .replace("SVC=", "bootanim 服务：").replace("MOD=", "模块脚本：")
+                                 .replace("GUARD=", "守护心跳：");
                         }
                         liveState.setText(s);
                         Toast.makeText(MainActivity.this, "已执行", Toast.LENGTH_SHORT).show();
@@ -326,6 +329,7 @@ public final class MainActivity extends Activity {
             int top, bot;
             if (theme == 0) { top = 0xFF0B182A; bot = 0xFF040C16; }
             else if (theme == 1) { top = 0xFF12060C; bot = 0xFF030206; }
+            else if (theme == 3) { top = 0xFF160B2E; bot = 0xFF050418; }
             else { top = 0xFF080E14; bot = 0xFF03060A; }
             LinearGradient g = new LinearGradient(0, 0, 0, ht, top, bot, Shader.TileMode.CLAMP);
             fill.setShader(g);
@@ -387,7 +391,7 @@ public final class MainActivity extends Activity {
                 cv.drawPath(cr, line);
                 txt.setColor(0xFFBE6E7D);
                 cv.drawText("K S U Y U", cx, ht - 42f * d, txt);
-            } else {
+            } else if (theme == 2) {
                 float r = (42 + 3 * (float) Math.sin(p)) * d;
                 line.setColor(0xFF78EBC8); line.setStrokeWidth(2f * d);
                 cv.drawArc(cx - r, cy - r, cx + r, cy + r, -90, 270, false, line);
@@ -398,6 +402,44 @@ public final class MainActivity extends Activity {
                 cv.drawCircle(cx, cy, 3 * d, fill);
                 txt.setColor(0xFF8CC8BE);
                 cv.drawText("AURORA  BOOT", cx, ht - 42f * d, txt);
+            } else {
+                // 星云涡旋：三条对数螺旋臂（旋转相位 2π 整数倍，无缝）
+                float maxR = Math.min(w, ht) * 0.42f;
+                for (int arm = 0; arm < 3; arm++) {
+                    Path path = new Path();
+                    for (int i = 0; i <= 70; i++) {
+                        float u = i / 70f;
+                        double a = arm * Math.PI * 2 / 3 + p * 0.5 + u * 4.6;
+                        float rr = 6 * d + u * maxR;
+                        float sx = cx + (float) Math.cos(a) * rr;
+                        float sy = cy + (float) Math.sin(a) * rr * 0.82f;
+                        if (i == 0) path.moveTo(sx, sy); else path.lineTo(sx, sy);
+                    }
+                    line.setColor(arm == 0 ? 0xFFB96BE8 : (arm == 1 ? 0xFF5C7BE8 : 0xFF42CFC0));
+                    line.setStrokeWidth(2.4f * d);
+                    cv.drawPath(path, line);
+                }
+                // 涡旋吸积环 + 核心
+                for (int k = 0; k < 3; k++) {
+                    float rr = (18 + 14 * k + 3 * (float) Math.sin(p + k)) * d;
+                    line.setColor(Color.argb(150 - k * 30, 150, 120, 230));
+                    line.setStrokeWidth(1.4f * d);
+                    cv.drawOval(cx - rr, cy - rr * 0.82f, cx + rr, cy + rr * 0.82f, line);
+                }
+                fill.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 46; i++) {
+                    double a = i * 2.399963 + p * 0.25;
+                    float rr = (float) (0.18 + 0.42 * ((i % 7) / 7.0)) * maxR;
+                    float sx = cx + (float) Math.cos(a) * rr;
+                    float sy = cy + (float) Math.sin(a) * rr * 0.82f;
+                    float br = 0.45f + 0.55f * (float) Math.abs(Math.sin(p * 2 + i));
+                    fill.setColor(Color.argb((int) (200 * br), 190, 170, 255));
+                    cv.drawCircle(sx, sy, (1.1f + (i % 3) * 0.5f) * d, fill);
+                }
+                fill.setColor(0xFFEAD9FF);
+                cv.drawCircle(cx, cy, 3.5f * d, fill);
+                txt.setColor(0xFFB79BE8);
+                cv.drawText("N E B U L A", cx, ht - 42f * d, txt);
             }
         }
     }

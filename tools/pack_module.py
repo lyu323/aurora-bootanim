@@ -35,6 +35,7 @@ SOURCES = [
     'bin/bootanim.sh',
     'bin/preview.sh',
     'bin/softboot.sh',
+    'bin/diag.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
@@ -152,6 +153,8 @@ def selfcheck(path, magisk=False):
     # 图二/图三式管理器能力：执行按钮 / WebUI / 更新检查 / 软重启守护
     for need in ['action.sh', 'service.sh', 'bin/softboot.sh', 'webroot/index.html']:
         assert need in names, '缺少模块能力文件: ' + need
+    assert 'bin/diag.sh' in names, '缺少一键诊断脚本'
+    assert 'action-now' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少执行动作自定义'
     assert 'updateJson=' in prop, 'module.prop 缺少 updateJson 更新检查入口'
     assert 'ksu.exec' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec'
     assert 'ctl.restart zygote' in z.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力'

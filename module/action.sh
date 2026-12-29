@@ -9,6 +9,7 @@
 #         preview:xxx[:秒]
 #         softboot:xxx  软重启并显示动画
 #         status    只看状态
+#         diag      一键诊断（同 WebUI）
 #       WebUI 里可以直接点按钮写这个配置，也可以直接执行对应命令。
 #
 # 安全边界：预设白名单、路径固定、只写模块自身配置与调试属性；
@@ -30,7 +31,7 @@ ACT=$(grep -E '^ACTION=' "$ACONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d
 CMD=${ACT%%:*}; ARG=${ACT#*:}; [ "$ARG" = "$ACT" ] && ARG=''
 
 echo "=========================================="
-echo " 极光开机动画 AuroraBootAnim v1.4.0"
+echo " 极光开机动画 AuroraBootAnim v1.4.1"
 echo " 执行动作：$ACT"
 echo "=========================================="
 case "$CMD" in
@@ -46,7 +47,7 @@ case "$CMD" in
     echo "      ACTION= 配置见 $ACONF"
     ;;
   apply)
-    if valid "$ARG"; then sh "$B" apply "$ARG"; else echo "未知预设：$ARG（aurora/abyss/minimal）"; fi ;;
+    if valid "$ARG"; then sh "$B" apply "$ARG"; else echo "未知预设：$ARG（aurora/abyss/minimal/nebula）"; fi ;;
   preview)
     P=${ARG%%:*}; S=${ARG#*:}; [ "$S" = "$P" ] && S=5
     case "$S" in ''|*[!0-9]*) S=5 ;; esac
@@ -54,9 +55,11 @@ case "$CMD" in
   softboot)
     P=$ARG; valid "$P" || P=$(get)
     sh "$MOD/bin/softboot.sh" "$P" ;;
+  diag)
+    sh "$MOD/bin/diag.sh" ;;
   status)
     sh "$B" status; sh "$MOD/bin/preview.sh" --status ;;
   *)
-    echo "未知动作：$ACT（cycle / apply:xxx / preview:xxx / softboot:xxx / status）" ;;
+    echo "未知动作：$ACT（cycle / apply:xxx / preview:xxx / softboot:xxx / status / diag）" ;;
 esac
 echo "------------------------------------------"

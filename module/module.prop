@@ -1,7 +1,7 @@
 id=aurora_bootanim
 name=极光开机动画 AuroraBootAnim
-version=v1.4.0
-versionCode=140
+version=v1.4.1
+versionCode=141
 author=lyu323
 description=4 套自制 360x800/30fps 炫酷动画；执行/WebUI 切换与更新检查、软重启守护、systemless 覆盖+调试属性双通道；写前备份原动画、随时切换还原
 actionIcon=icons/action.png

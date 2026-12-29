@@ -8,7 +8,7 @@ SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/data/workspace/v44/sdk}}
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
 AJ="$SDK/platforms/android-34/android.jar"
 [[ -x "$BT/aapt2" && -f "$AJ" ]] || { echo "缺少 build-tools / android-34"; exit 1; }
-VER=${APP_VERSION:-v1.4.0}
+VER=${APP_VERSION:-v1.4.1}
 OUT="$HERE/out"
 WORK=$(mktemp -d "${TMPDIR:-/dev/shm}/auroraboot.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
@@ -80,7 +80,8 @@ cp "$APK" "$OUT/"
 # 唯一可刷包：名字直接写死 FLASH-THIS；其余 zip 一律 NOT-A-MODULE 前缀
 FLASH="$OUT/FLASH-THIS-AuroraBootAnim-$VER.zip"
 cp "$ZIP" "$FLASH"
-cp "$OUT/AuroraBootAnim-$VER-module-magisk.zip" "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip"
+# Magisk/APatch 兼容包单独发（不塞进全集包，避免全集包超 100MB 进不了 raw 备用通道）
+cp "$OUT/AuroraBootAnim-$VER-module-magisk.zip" "$OUT/MAGISK-ONLY-AuroraBootAnim-$VER.zip"
 for p in aurora abyss minimal nebula; do
   cp "$OUT/bootanimation-$p.zip" "$OUT/NOT-A-MODULE-bootanimation-$p.zip"
 done
@@ -91,14 +92,17 @@ cp "$OUT/AuroraBootAnim-$VER-preview.mp4" "$OUT/AuroraBootAnim-$VER-preview.apk"
    "$OUT/aurora-preview.sh" "$OUT/verify_module.sh" "$OUT/update.json" \
    "$OUT/NOT-A-MODULE-bootanimation-aurora.zip" "$OUT/NOT-A-MODULE-bootanimation-abyss.zip" \
    "$OUT/NOT-A-MODULE-bootanimation-minimal.zip" "$OUT/NOT-A-MODULE-bootanimation-nebula.zip" \
-   "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip" "$PACK/"
+   "$PACK/"
+printf '%s\n' 'Magisk / APatch 兼容包不在此全集包内（避免体积超过仓库 100MB 单文件限制）。' \
+  '请在 Release 单独下载 MAGISK-ONLY-AuroraBootAnim-*.zip；' \
+  'KernelSU 管理器只刷 FLASH-THIS-AuroraBootAnim-*.zip。' > "$PACK/000-Magisk兼容包单独下载.txt"
 cp "$HERE/module/HOW_TO_FLASH.txt" "$PACK/000-先读我-DO-NOT-FLASH.txt"
 printf '%s\n' '本压缩包是「取文件用的全集包」，根目录没有 module.prop，' \
   '刷入 KernelSU 必然报 Error: specified file not found in archive。' \
   '唯一可刷的是单独发的 FLASH-THIS-AuroraBootAnim-*.zip，且不要解压。' > "$PACK/000-请勿刷此包.txt"
 (cd "$OUT" && sha256sum "FLASH-THIS-AuroraBootAnim-$VER.zip" \
   "AuroraBootAnim-$VER-preview.mp4" "AuroraBootAnim-$VER-preview.apk" \
-  aurora-preview.sh verify_module.sh update.json > SHA256SUMS.txt)
+  aurora-preview.sh verify_module.sh update.json "MAGISK-ONLY-AuroraBootAnim-$VER.zip" > SHA256SUMS.txt)
 cp "$OUT/SHA256SUMS.txt" "$PACK/"
 (cd "$PACK" && zip -q -r -X -0 "$BUNDLE" .)
 rm -rf "$PACK"

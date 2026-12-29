@@ -9,10 +9,10 @@
 
 | 文件 | 能不能刷 |
 |---|---|
-| **`FLASH-THIS-AuroraBootAnim-v1.4.0.zip`** | ✅ **唯一可刷**，且**不要解压** |
+| **`FLASH-THIS-AuroraBootAnim-v1.4.1.zip`** | ✅ **唯一可刷**，且**不要解压** |
 | `NOT-A-MODULE-*-bundle.zip` | ❌ 取文件用的全集包 |
 | `NOT-A-MODULE-bootanimation-*.zip` | ❌ 动画素材，不是模块 |
-| `AuroraBootAnim-v1.4.0-preview.mp4` / `.apk` | ❌ 视频与预览器 |
+| `AuroraBootAnim-v1.4.1-preview.mp4` / `.apk` | ❌ 视频与预览器 |
 | 解压后得到的文件夹 | ❌ KSU 不支持文件夹 |
 
 在管理器里点 ⊕ → 从本地安装 → **直接选 `FLASH-THIS-...zip` 这个文件**，重启生效。
@@ -39,17 +39,18 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
 
 | 文件 | 说明 |
 |---|---|
-| `AuroraBootAnim-v1.4.0-preview.mp4` | 预览视频：H.264 / 360×800 / 30fps / 13.3s，四套连播带转场，无声 |
-| `FLASH-THIS-AuroraBootAnim-v1.4.0.zip` | 唯一刷入包（KSU/APatch 规范） |
-| `AuroraBootAnim-v1.4.0-preview.apk` | 手机上实时预览 + 临时 root 即时预览控制，零权限零联网 |
-| `NOT-A-MODULE-*-bundle.zip` | 其余文件合集（Magisk 兼容包、4 套动画包、脚本、说明） |
+| `AuroraBootAnim-v1.4.1-preview.mp4` | 预览视频：H.264 / 360×800 / 30fps / 13.3s，四套连播带转场，无声 |
+| `FLASH-THIS-AuroraBootAnim-v1.4.1.zip` | 唯一刷入包（KSU/APatch 规范） |
+| `AuroraBootAnim-v1.4.1-preview.apk` | 手机上实时预览 + 临时 root 即时预览控制，零权限零联网 |
+| `NOT-A-MODULE-*-bundle.zip` | 其余文件合集（4 套动画包、脚本、说明；≤100MB 可进 raw 备用通道） |
+| `MAGISK-ONLY-AuroraBootAnim-v1.4.1.zip` | Magisk / APatch 专用兼容包，单独发；KSU 管理器**不要刷它** |
 | `aurora-preview.sh` | 独立临时 root 脚本，不刷模块也能软重启后播放 |
 | `verify_module.sh` | 刷入前官方规范自检 |
 | `update.json` | 管理器「更新」按钮的检查入口（`module.prop` 的 `updateJson` 指向它） |
 
 模块内置 `actionIcon=icons/action.png` / `webuiIcon=icons/webui.png` 两个纯代码生成的按钮图标。
 
-## 动画规格（v1.4.0 炫酷重做）
+## 动画规格（v1.4.1 炫酷重做）
 
 - `360 800 30`，`p 1 0 part0` 进场 36 帧 + `p 0 0 part1` **无缝循环 60 帧** = 96 帧 / 套
 - 相位只用 2π 整数倍周期函数 ⇒ 循环首尾严格连续；进场 easeOutCubic + 能量汇聚 + 光爆
@@ -58,7 +59,7 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
   36 刻度环、扫描进度弧、四角角标、底部进度条与刻度
 - 母题：`aurora` 双螺旋能量流 / 六边晶核；`abyss` 心跳破碎环 / 血月裂隙 / 心电波形；
   `minimal` 24 道射线星爆 / 同心环 / 扫描光带；`nebula` 三条对数螺旋臂 / 涡旋吸积环 / 46 星团闪烁
-- v1.4.0 提亮：底色抬升、暗角收浅、中心辉光加强、模糊半径 1.15→0.95
+- v1.4.1 提亮：底色抬升、暗角收浅、中心辉光加强、模糊半径 1.15→0.95
 - PNG 为 **RGB 24 位**、帧名 `00000.png` 连续、尺寸与 desc.txt 一致
 - zip 全部 **ZIP_STORED**、desc.txt 为 LF、FPS 30（社区上限）；单套 11~12.5MB
 
@@ -69,12 +70,12 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
 
 | 入口 | 做什么 |
 |---|---|
-| `<> 打开`（WebUI） | 四套动画卡片任选：**设为开机动画 / 立即预览 / 软重启并播放**；还能设「▶执行」动作、开关软重启守护、刷新状态、校验、还原。用官方 `ksu.exec` 调本模块脚本，纯本地无联网 |
-| `▶ 执行`（action.sh） | 默认轮换到下一套并预览 5 秒（aurora→abyss→minimal→nebula→aurora）。改 `/data/adb/aurora_bootanim/action.conf` 的 `ACTION=` 可固定动作：`cycle` / `apply:abyss` / `preview:nebula:8` / `softboot:abyss` / `status` |
+| `<> 打开`（WebUI） | 四套动画卡片任选：**设为开机动画 / 立即预览 / 软重启并播放**；下拉自定义「▶执行」动作（15 种）、立即执行一次、预览时长 3/5/8/12 秒、守护三档、刷新状态、校验、还原、一键诊断。用官方 `ksu.exec` 调本模块脚本，纯本地无联网 |
+| `▶ 执行`（action.sh） | 默认轮换到下一套并预览 5 秒（aurora→abyss→minimal→nebula→aurora）。WebUI 下拉或 `/data/adb/aurora_bootanim/action.conf` 的 `ACTION=` 可固定动作：`cycle` / `apply:abyss` / `preview:nebula:8` / `softboot:nebula` / `status` / `diag` |
 | `更新`（updateJson） | `update.json` 给出 versionCode 与唯一可刷包直链，管理器自动比对并显示更新 |
 | `service.sh` | 开机阶段设置 `debug.bootanimation.path` 作兜底；双信号（zygote pid 变化 / 服务状态恢复）监听软重启并自动播一次（每 3 秒一次 `getprop`，25s 冷却防重复） |
 | `boot-completed.sh` | 官方标准开机完成钩子：补一次属性对齐并写 `boot.state` |
-| WebUI「一键诊断」 | 一次列全挂载、调试属性、zygote、pid、metamodule、守护心跳与判定结论 |
+| WebUI「一键诊断」 | 走 `bin/diag.sh`，一次列全挂载、调试属性、zygote、pid、metamodule、守护心跳、开机完成钩子与判定结论；终端也能直接 `sh bin/diag.sh` |
 
 ## 软重启还是原厂动画：真因与修复
 
@@ -102,6 +103,19 @@ sh /data/adb/modules/aurora_bootanim/bin/softboot.sh nebula      # 软重启并�
 模块切换：`sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss`（重启生效），
 另有 `status` / `verify` / `revert` / `preview`。配置在
 `/data/adb/aurora_bootanim/bootanim.conf`，原动画备份在 `.../backup/`。
+
+## v1.4.1 完善点
+
+- **修了备用通道同步失败**：全集包原来 117MB，超过 GitHub 仓库单文件 100MB 上限，push 被拒。
+  现在 Magisk 兼容包独立成 `MAGISK-ONLY-*.zip`，全集包降到 ~54MB；同步工作流另加
+  「>95MB 资产只留 Release、不进 raw 通道」的兜底与 `RAW_CHANNEL.txt` 说明。
+- **预览 APK 补齐第四套**：v1.4.0 加了 `nebula` 动画但 APK 仍是 3 套，现为 4 套（含星云涡旋
+  螺旋臂 / 吸积环 / 46 星团），修正了帧数文案，状态查看加守护心跳。
+- **一键诊断抽成 `bin/diag.sh`**：WebUI 的长内联命令改为调用模块脚本，终端可直接跑，
+  诊断项补上 `boot.state`、当前 `ACTION=` 与两条通道判定。
+- **执行动作可自定义**：WebUI 下拉 15 种动作 + 「立即执行一次」；预览时长可选 3/5/8/12 秒。
+- 修 `verify_module.sh` 的 `$'\r'` bash 写法（Android sh 下不稳），改 POSIX `tr -cd`；
+  `action.sh` 的错误补上 nebula 并新增 `diag` 动作；门禁与 CI 加了全部新能力的断言。
 
 ## 构建
 

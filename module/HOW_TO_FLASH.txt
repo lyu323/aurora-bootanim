@@ -22,6 +22,7 @@ boot-completed.sh                    官方开机完成钩子：补一次属性�
 HOW_TO_FLASH.txt                     本说明
 bin/bootanim.sh  bin/preview.sh      切换 / 即时预览
 bin/softboot.sh                      软重启并播放一次
+bin/diag.sh                          一键诊断（WebUI 与终端共用）
 config/bootanim.conf                 PRESET= 与 SOFTBOOT_GUARD=
 webroot/index.html                   模块 WebUI（< > 打开，可直接点选四套动画 + 一键诊断）
 icons/action.png icons/webui.png     管理器「执行」「打开」按钮图标
@@ -58,3 +59,8 @@ ctl.start bootanim 播一次，带 25s 冷却防重复；也可主动执行 bin/
   sh /data/adb/modules/aurora_bootanim/bin/preview.sh nebula 5
 只替换第二屏开机动画，不动第一屏 splash、不刷 boot、不改系统分区。
 OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块并重启。
+
+【Magisk / APatch 用户】
+兼容包是 Release 里单独的 MAGISK-ONLY-AuroraBootAnim-*.zip，不在本包与全集包内
+（GitHub 仓库单文件上限 100MB，故拆分）。KSU 管理器请刷 FLASH-THIS-*.zip，
+不要刷 MAGISK-ONLY 包；全集包 NOT-A-MODULE-*-bundle.zip 只是取文件用，任何管理器都不要刷。

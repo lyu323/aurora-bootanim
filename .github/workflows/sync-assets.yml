@@ -21,8 +21,19 @@ jobs:
         run: |
           set -e
           mkdir -p sync
-          gh release download v1.4.0 -D sync
+          gh release download v1.4.1 -D sync
           (cd sync && sha256sum -c SHA256SUMS.txt)
+          # GitHub 仓库单文件上限 100MB：超大的资产不进 raw 备用通道
+          BIG=$(find sync -maxdepth 1 -type f -size +95M -printf '%f\n')
+          if [ -n "$BIG" ]; then
+            echo "以下资产超过 95MB，仅保留在 Release，不进 raw 通道："
+            echo "$BIG"
+            find sync -maxdepth 1 -type f -size +95M -delete
+            (cd sync && sha256sum * 2>/dev/null | grep -v '^.*  SHA256SUMS.txt$' | grep -v 'RAW_SHA256SUMS' > RAW_SHA256SUMS.txt)
+            printf '%s\n' '部分资产超过 GitHub 仓库 100MB 单文件上限，已不进 raw 通道；' \
+              '完整清单见 Release 的 SHA256SUMS.txt，本文件只校验 assets/ 内现有文件。' \
+              "$BIG" > sync/RAW_CHANNEL.txt
+          fi
           ls -l sync
       - name: Push to apk-assets branch
         env:
@@ -36,7 +47,7 @@ jobs:
           find . -maxdepth 2 -type f ! -path './.git/*' ! -path './sync/*' -delete
           mkdir -p assets
           mv sync/* assets/
-          printf '# apk-assets\n\n极光开机动画 v1.4.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
+          printf '# apk-assets\n\n极光开机动画 v1.4.1 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
           git add -f assets README.md
-          git commit -m "sync: v1.4.0 发布资产备用通道"
+          git commit -m "sync: v1.4.1 发布资产备用通道"
           git push -f origin apk-assets

@@ -137,3 +137,13 @@
   `updateJson` / `versionCode` 递增规则继续由 `check_safety.py` 门禁校验。
 
 以上均为只读资料与官方规范引用，本项目不含任何来自上游的二进制或闭源模块。
+
+## v1.4.1 完善依据
+
+- GitHub Docs「About large files on GitHub」：仓库内单文件超过 100 MB 会被拒绝推送；
+  这解释了上一版 `Sync release assets to apk-assets` 在 push 步骤失败的原因。
+  本版把 Magisk 兼容包拆成独立 Release 资产，全集包控制在 ~54MB，
+  同步工作流另加 >95MB 资产的排除与 `RAW_CHANNEL.txt` 说明。
+- KernelSU 官方模块指南与一次性脚本文档确认 `action.sh` 在 root shell 中运行、
+  WebUI 通过 `ksu.exec` 与模块交互；本版把 WebUI 内联诊断命令抽成 `bin/diag.sh`，
+  两种入口共用同一白名单脚本，避免长命令在 WebView 内的转义差异。

@@ -46,6 +46,10 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   设置 `debug.bootanimation.path`、`ctl.start bootanim`、`service.bootanim.exit`；
   `--softreboot` 追加 `ctl.restart zygote`（用户主动点击才执行）。
   不刷模块、不 remount、不改 `/system`、不需要永久 root，一次性临时授权即可
+- v1.4.1 新增 `bin/diag.sh`：纯只读诊断（getprop / pidof / 读自身配置与状态文件 +
+  调用 `bin/bootanim.sh status`），不写系统分区；WebUI 的「一键诊断」与终端共用同一脚本
+- v1.4.1 的 WebUI 执行动作下拉把 `ACTION=` 写入 `action.conf`，取值来自页面内固定选项，
+  由 `action.sh` 白名单分支消费；预览时长只影响 `bin/preview.sh` 的秒数参数
 - 门禁禁止 `setenforce` / `resetprop` / `mount -o rw,remount` / `dd if=` / `insmod` /
   `splash.img` / `curl` / `wget` / `http(s)://` 等模式（**剥离 shell 注释后**检查，避免文档措辞误判）
 
@@ -68,3 +72,5 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   不依赖挂载，但 vivo/OriginOS 等仍可能因系统校验还原替换。
 - 第一屏厂商 logo / splash 分区不在替换范围，属系统硬边界。
 - OTA 前必须卸载模块。SHA-256 只证明文件与本仓库 CI 构建一致，不等于安全审计结论。
+- GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
+  备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

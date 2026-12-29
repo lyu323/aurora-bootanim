@@ -24,7 +24,8 @@ printf '%s\n' "$P" | grep -Eq '^id=[a-zA-Z][a-zA-Z0-9._-]+$'
 ck "$?" "id 符合 ^[a-zA-Z][a-zA-Z0-9._-]+$"
 printf '%s\n' "$P" | grep -Eq '^versionCode=[0-9]+$'
 ck "$?" "versionCode 为十进制整数"
-[ "$(printf '%s\n' "$P" | grep -c $'\r')" = "0" ] 2>/dev/null
+CR=$(printf '%s\n' "$P" | tr -cd '\r' | wc -c)
+[ "$CR" = "0" ]
 ck "$?" "module.prop 为 LF 换行"
 
 # 2) 路径与压缩方式

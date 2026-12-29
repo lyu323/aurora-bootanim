@@ -21,7 +21,7 @@ chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/bin/preview.sh" "$MODPATH/bin/sof
   "$MODPATH/action.sh" "$MODPATH/service.sh" "$MODPATH/boot-completed.sh" "$MODPATH/uninstall.sh" 2>/dev/null
 [ -f "$CFG/action.conf" ] || printf 'ACTION=cycle\n' > "$CFG/action.conf" 2>/dev/null
 
-ui_print " 极光开机动画 AuroraBootAnim v1.4.0"
+ui_print " 极光开机动画 AuroraBootAnim v1.4.1"
 ui_print " - 360x800 / 30fps，96 帧/套，ZIP 为存储模式"
 ui_print " - systemless 覆盖 system/media/bootanimation.zip"
 ui_print " - 原动画已备份至 /data/adb/aurora_bootanim/backup/"
