@@ -41,6 +41,16 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 1
+      - name: Publish build log to apk-assets for debugging
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          B64=$(base64 -w0 build.log)
+          curl -sS -X PUT -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"message\":\"ci: build log\",\"content\":\"$B64\",\"branch\":\"apk-assets\"}" \
+            "https://api.github.com/repos/${{ github.repository }}/contents/ci-debug.log" | head -c 300
 
       - name: Verify artifacts
         run: |
