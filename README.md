@@ -1,7 +1,7 @@
 # 极光开机动画 AuroraBootAnim
 
 **3 套自制开机动画（bootanimation.zip）+ 可回滚模块 + 预览 APK + 预览视频 + 临时 root/软重启即时预览通道。**
-全部帧由 `tools/gen_frames.py` 用 Python 确定性绘制，无外部素材、无联网、无恶意代码。
+全部帧由 `tools/gen_frames.py` 用 Python 确定性绘制（相位只依赖帧序号，无随机源），无外部素材、无联网、无恶意代码。PNG 编码字节会随 Pillow 版本略有差异，发布以 CI 的 `SHA256SUMS.txt` 为准。
 
 > 新建独立仓库，与 `lyu323/ksulyu`、`lyu323/aurora-tune` 等既有项目无代码或构建链关联。
 
