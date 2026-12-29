@@ -100,3 +100,26 @@
 以上规则全部落进 `tools/pack_module.py` 的 `selfcheck()`、`check_safety.py` 与
 `tools/verify_module.sh`；交付命名做防呆，避免用户把「全集包 / 动画素材 / 解压后的文件夹」
 当成模块刷入。
+
+## 模块原生能力对齐（v1.3.0 新增）
+
+- KernelSU 官方「模块开发指南」的 `module.prop` 格式明确列出
+  `updateJson= (optional)` / `actionIcon= (optional)` / `webuiIcon= (optional)`；
+  并写明「其他模块功能如脚本、sepolicy 规则和 system.prop **无需 metamodule 即可工作**」，
+  「KernelSU 的模块支持显示界面并与用户交互，请参阅 WebUI 文档」。
+  → 这是本版 `updateJson`（管理器「更新」按钮）、`action.sh`（「执行」按钮）、
+  `webroot/index.html`（`<>` 打开 WebUI）与 `service.sh` 兜底通道的依据。
+- 「元模块」文档列出的标准模块文件包含 `service.sh`（late_start service）、
+  `boot-completed.sh`、`action` 相关钩子，确认模块脚本属于官方支持的安装形态。
+- 「一次性脚本」文档说明管理器在 root shell 中运行 `action.sh` 并展示输出、
+  提供 `ASH_STANDALONE` / `KSU_MODULE` 等环境变量；「模块界面」章节指向 WebUI 文档。
+  → `action.sh` 的轮换+预览输出与 `webroot/index.html` 的 `ksu.exec` 交互据此实现。
+- KernelSU Developer Portal「Releasing」与「KernelSU Modules 发布流程」给出
+  `module.prop` 根目录、六必需字段、重复键被拒、≤100 MiB / ≤20000 条目等校验规则；
+  本版把 `update.json` 的版本码与 `module.prop` 一致性、`zipUrl` 必须指向唯一可刷包
+  也写进 `check_safety.py` 门禁。
+- AOSP / 社区开机动画定制给出的 `debug.bootanimation.path` + `ctl.start bootanim`
+  调试通道，配合 `init.svc.zygote` 状态检测，用于「软重启不重走开机流程」时手动拉起
+  第二屏动画；这是脚本与属性层面的行为，不触碰 splash / boot 分区。
+
+以上均为只读资料与官方规范引用，本项目不含任何来自上游的二进制或闭源模块。

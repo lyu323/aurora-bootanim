@@ -1,33 +1,107 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>极光开机动画 AuroraBootAnim</title><style>
-*{box-sizing:border-box}body{margin:0;padding:18px;font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(160deg,#0B182A,#04121E,#030A12);color:#EAF4FA;min-height:100vh}
-h1{font-size:20px;margin:0 0 4px}.sub{font-size:12px;color:#9CB8C8;margin-bottom:16px}
-.card{background:rgba(8,22,34,.42);border:1px solid rgba(127,240,198,.30);border-radius:22px;padding:14px;margin-bottom:12px}
-.k{font-size:12px;color:#9CB8C8}.v{font-size:14px;margin:6px 0 10px;line-height:1.7}
-code{display:block;background:rgba(0,0,0,.30);border-radius:10px;padding:10px;font-size:11px;color:#7FF0C6;white-space:pre-wrap;word-break:break-all;margin:6px 0}
-.pill{display:inline-block;border:1px solid rgba(127,240,198,.4);border-radius:999px;padding:4px 10px;margin:2px;font-size:11px}
-.foot{font-size:11px;color:#9CB8C8;line-height:1.8}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;background:linear-gradient(165deg,#0B182A,#06121E 45%,#030A12);color:#EAF4FA;min-height:100vh;padding:18px 16px 30px}
+h1{font-size:21px;margin:0 0 3px;letter-spacing:.5px}.sub{font-size:12px;color:#9CB8C8;margin-bottom:16px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.badge{font-size:11px;color:#7FF0C6;border:1px solid rgba(127,240,198,.45);border-radius:999px;padding:4px 10px}
+.card{background:rgba(8,22,34,.48);border:1px solid rgba(127,240,198,.26);border-radius:22px;padding:14px;margin-bottom:12px;backdrop-filter:blur(8px)}
+.k{font-size:12px;color:#9CB8C8;margin-bottom:8px}.v{font-size:13px;line-height:1.7;color:#CFE4EE}
+.sec{font-size:14px;font-weight:600;margin:0 0 10px;color:#EAF4FA}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+.item{border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px;background:rgba(255,255,255,.04);transition:.18s}
+.item.on{border-color:rgba(127,240,198,.85);box-shadow:0 0 0 1px rgba(127,240,198,.25),0 8px 24px rgba(0,0,0,.25)}
+.item .nm{font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.item .ds{font-size:11px;color:#9CB8C8;margin:5px 0 10px;line-height:1.6}
+.sw{height:34px;border-radius:12px;margin-bottom:10px;border:1px solid rgba(255,255,255,.14)}
+.sw.a{background:linear-gradient(100deg,#0B2A3A,#1E6F7A,#3C4FB0,#7A4FC0,#0B2A3A)}
+.sw.b{background:linear-gradient(100deg,#1A0409,#7A1428,#D64A38,#3A0A20,#120308)}
+.sw.c{background:linear-gradient(100deg,#08131E,#123A48,#BFD9E8,#E8C98A,#08131E)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{flex:1 1 auto;min-width:88px;border:1px solid rgba(127,240,198,.38);background:rgba(127,240,198,.10);color:#DFFBF0;border-radius:12px;padding:9px 8px;font-size:12px;font-family:inherit;cursor:pointer;transition:.15s}
+button:active{transform:scale(.96)}button.pri{background:rgba(127,240,198,.26);border-color:rgba(127,240,198,.7);color:#fff;font-weight:600}
+button.warn{border-color:rgba(255,150,120,.5);background:rgba(255,120,100,.10);color:#FFD9C9}
+button.gray{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#B9D0DC}
+.pill{display:inline-block;border:1px solid rgba(127,240,198,.4);border-radius:999px;padding:4px 10px;margin:2px 3px 2px 0;font-size:11px}
+code{display:block;background:rgba(0,0,0,.35);border-radius:10px;padding:10px;font-size:11px;color:#7FF0C6;white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.out{background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px;font:11px/1.65 ui-monospace,SFMono-Regular,monospace;color:#9FE8C8;min-height:56px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.foot{font-size:11px;color:#88A8B8;line-height:1.8;margin-top:6px}
+.st{font-size:12px;color:#CFE4EE;line-height:1.9}
 </style></head><body>
-<h1>极光开机动画 AuroraBootAnim</h1><div class="sub">3 套自制 360×800 / 30fps · 96 帧 · systemless 覆盖 · 可回滚</div>
-<div class="card"><div class="k">预设</div><div class="v">
-<span class="pill">aurora · 极光晶核</span><span class="pill">abyss · 深渊心跳</span><span class="pill">minimal · 极简环</span></div>
-<div class="k">切换（重启后生效）</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply aurora
-sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss
-sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply minimal</code>
-<div class="k">状态 / 校验 / 还原</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh status
-sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh verify
-sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh revert</code></div>
-<div class="card"><div class="k">临时 root / 软重启即时预览（v1.1.1）</div><div class="v">不刷模块、不改系统分区、不需要完整重启：一次性 shell 授权后用 AOSP 调试通道 <span class="pill">debug.bootanimation.path</span> + <span class="pill">ctl.start bootanim</span> 直接播放。软重启（zygote 重启）不走开机流程，这条通道同样有效。</div>
-<div class="k">播放 / 停止 / 软重启 / 状态</div><code>sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
-sh /data/adb/modules/aurora_bootanim/bin/preview.sh abyss 5
-sh /data/adb/modules/aurora_bootanim/bin/preview.sh --stop
-sh /data/adb/modules/aurora_bootanim/bin/preview.sh --softreboot minimal 5
-sh /data/adb/modules/aurora_bootanim/bin/preview.sh --status</code>
-<div class="k">未刷模块也能用（临时 root 直接传 zip 路径）</div><code>sh aurora-preview.sh /sdcard/Download/bootanimation-aurora.zip 5</code></div>
-<div class="card"><div class="k">配置与备份</div><div class="v">配置：/data/adb/aurora_bootanim/bootanim.conf（PRESET=）<br>原厂动画备份：/data/adb/aurora_bootanim/backup/bootanimation.zip<br>日志：/data/adb/aurora_bootanim/bootanim.log</div></div>
-<div class="card"><div class="k">故障恢复</div><div class="v">动画不显示或开机异常：在管理器里禁用/卸载本模块并重启；或 adb 执行
-<code>adb shell su -c 'touch /data/adb/modules/aurora_bootanim/disable'
-adb reboot</code>
-Magisk 安全模式也可开机按住音量减进入后卸载模块。</div></div>
-<div class="foot">bootanimation.zip 全部为 ZIP_STORED（存储模式）、PNG 为 RGB 24 位、desc.txt 为 LF、帧名连续、30fps / 96 帧；仅替换第二屏开机动画，不动第一屏 splash，不改系统分区、不改 SELinux/温控、不刷 boot、不联网、无后台服务、无二进制工具。模块 zip 与三套动画由 CI 从 tools/gen_frames.py 确定性生成。OTA 升级前请先卸载本模块。</div>
+<div class="hd"><div><h1>极光开机动画</h1><div class="sub">AuroraBootAnim · 3 套自制 360×800 / 30fps / 96 帧</div></div><span class="badge" id="ver">v1.3.0 · WebUI</span></div>
+
+<div class="card"><div class="sec">① 选一套动画</div><div class="k" id="cur">当前预设：读取中…</div><div class="grid">
+  <div class="item" id="i-aurora"><div class="sw a"></div><div class="nm">A U R O R A <span class="pill">极光晶核</span></div><div class="ds">双螺旋能量流 · 六边晶核 · 青蓝紫绸带</div><div class="row"><button class="pri" data-act="apply" data-p="aurora">设为开机动画</button><button data-act="preview" data-p="aurora">立即预览</button><button data-act="softboot" data-p="aurora">软重启并播放</button></div></div>
+  <div class="item" id="i-abyss"><div class="sw b"></div><div class="nm">K S U Y U <span class="pill">深渊心跳</span></div><div class="ds">心跳破碎环 · 血月裂隙 · 心电波形 · 灰烬</div><div class="row"><button class="pri" data-act="apply" data-p="abyss">设为开机动画</button><button data-act="preview" data-p="abyss">立即预览</button><button data-act="softboot" data-p="abyss">软重启并播放</button></div></div>
+  <div class="item" id="i-minimal"><div class="sw c"></div><div class="nm">AURORA BOOT <span class="pill">新星诞生</span></div><div class="ds">24 道射线星爆 · 同心环 · 冷白金扫描光带</div><div class="row"><button class="pri" data-act="apply" data-p="minimal">设为开机动画</button><button data-act="preview" data-p="minimal">立即预览</button><button data-act="softboot" data-p="minimal">软重启并播放</button></div></div>
+</div><div class="foot">「设为开机动画」重启后生效；「立即预览」用 AOSP 调试通道随点随播；「软重启并播放」软重启后自动播一次。</div></div>
+
+<div class="card"><div class="sec">② 模块功能</div><div class="row">
+  <button data-act="status">刷新状态</button><button data-act="verify">校验动画包</button><button data-act="stop">停止预览</button><button class="gray" data-act="action-cycle">▶执行=轮换</button>
+</div><div class="row" style="margin-top:8px">
+  <button class="gray" data-act="guard-on">软重启守护 开</button><button class="gray" data-act="guard-off">软重启守护 关</button><button class="warn" data-act="revert">还原原厂动画</button>
+</div><div class="foot">「▶执行=轮换」把管理器的执行按钮设成点一下轮换到下一套并预览 5 秒；WebUI 里也可直接选。</div></div>
+
+<div class="card"><div class="sec">③ 输出</div><div class="out" id="out">就绪。点上面的按钮即可执行（KernelSU WebUI 的 root shell 通道）。</div><div class="row" style="margin-top:8px"><button class="gray" data-act="clear">清空输出</button><button class="gray" data-act="help">命令速查</button></div></div>
+
+<div class="card"><div class="sec">④ 更新与边界</div><div class="st" id="st">读取状态中…</div><div class="k" style="margin-top:10px">更新检查</div><div class="v">module.prop 已配 <span class="pill">updateJson</span>，管理器会自动检查新版本并显示「更新」；Release 资产里的 <b>FLASH-THIS-*.zip</b> 是唯一可刷包，<b>NOT-A-MODULE-*</b> 开头的都是取文件用的，不要刷。</div>
+<div class="foot">只替换第二屏开机动画，第一屏 splash / bootloader logo（iQOO 字样）由厂商分区绘制，任何模块都改不了；不刷 boot、不改系统分区、不改 SELinux/温控、不联网、不装二进制。KSU 3.x 的 system/ 挂载需 metamodule；本版 service.sh 已用调试属性做兜底，没 metamodule 也能生效。OTA 升级前请先卸载本模块。</div></div>
+
+<script>
+var MOD='/data/adb/modules/aurora_bootanim', CFG='/data/adb/aurora_bootanim';
+var out=document.getElementById('out');
+function log(s){ out.textContent += (out.textContent.indexOf('就绪')===0 && out.textContent.length<40 ? '' : '\n') + s; out.scrollTop=out.scrollHeight; if(out.textContent.indexOf('就绪')===0 && out.textContent.length<40) out.textContent=s; }
+function println(s){ if(out.textContent==='就绪。点上面的按钮即可执行（KernelSU WebUI 的 root shell 通道）。') out.textContent=''; out.textContent += (out.textContent?'\n':'')+s; out.scrollTop=out.scrollHeight; }
+function toast(s){ try{ if(window.ksu && ksu.toast) ksu.toast(s); }catch(e){} }
+function exec(cmd, tag){
+  println('$ '+cmd);
+  if(!(window.ksu && ksu.exec)){ println('（当前环境没有 ksu.exec，命令已列出，可在终端执行）'); return; }
+  try{
+    ksu.exec(cmd, function(){
+      var a=arguments, o='', e='', errno=0;
+      if(a.length>=3){ errno=a[0]; o=a[1]||''; e=a[2]||''; }
+      else if(a[0] && typeof a[0]==='object'){ errno=a[0].errno||0; o=a[0].stdout||''; e=a[0].stderr||''; }
+      else if(typeof a[0]==='number'){ errno=a[0]; o=a[1]||''; }
+      if(o) println(String(o).trim());
+      if(e) println('stderr: '+String(e).trim());
+      println('[完成 errno='+errno+']'+(tag?' '+tag:''));
+      if(tag==='status') paint(o);
+      if(tag==='cur') paint(o);
+    });
+  }catch(err){ println('执行失败：'+err); }
+}
+function paint(s){
+  var m=/preset=([a-zA-Z]+)/.exec(s||'');
+  if(m){ var p=m[1]; ['aurora','abyss','minimal'].forEach(function(k){ document.getElementById('i-'+k).className='item'+(k===p?' on':''); }); document.getElementById('cur').textContent='当前预设：'+p; }
+  var g=/SOFTBOOT_GUARD=([01])/.exec(s||'');
+  if(g) document.getElementById('st').textContent='软重启守护：'+(g[1]==='1'?'已开启（zygote 重启后自动播一次）':'已关闭');
+}
+function cmd(a,p){
+  switch(a){
+    case 'apply': return "sh "+MOD+"/bin/bootanim.sh apply "+p;
+    case 'preview': return "sh "+MOD+"/bin/preview.sh "+p+" 5";
+    case 'softboot': return "sh "+MOD+"/bin/softboot.sh "+p;
+    case 'status': return "sh "+MOD+"/bin/bootanim.sh status; echo SOFTBOOT_GUARD=$(grep '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf 2>/dev/null | tail -n1 | cut -d= -f2-)";
+    case 'verify': return "sh "+MOD+"/bin/bootanim.sh verify";
+    case 'stop': return "sh "+MOD+"/bin/preview.sh --stop";
+    case 'revert': return "sh "+MOD+"/bin/bootanim.sh revert";
+    case 'guard-on': return "grep -q '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf && sed -i 's/^SOFTBOOT_GUARD=.*/SOFTBOOT_GUARD=1/' "+CFG+"/bootanim.conf || echo SOFTBOOT_GUARD=1 >> "+CFG+"/bootanim.conf; echo 已开启（下次完整开机生效）";
+    case 'guard-off': return "grep -q '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf && sed -i 's/^SOFTBOOT_GUARD=.*/SOFTBOOT_GUARD=0/' "+CFG+"/bootanim.conf || echo SOFTBOOT_GUARD=0 >> "+CFG+"/bootanim.conf; echo 已关闭（下次完整开机生效）";
+    case 'action-cycle': return "echo ACTION=cycle > "+CFG+"/action.conf; echo 执行按钮已设为：轮换到下一套并预览 5 秒";
+    case 'help': return "echo 'apply <preset> | preview <preset> 5 | softboot <preset> | status | verify | revert'";
+    default: return '';
+  }
+}
+document.querySelectorAll('button[data-act]').forEach(function(b){
+  b.addEventListener('click', function(){
+    var a=b.getAttribute('data-act'), p=b.getAttribute('data-p')||'';
+    if(a==='clear'){ out.textContent=''; return; }
+    var c=cmd(a,p); if(!c) return;
+    toast(a==='apply'?'已设为 '+p+'，重启生效':'正在执行…');
+    exec(c, (a==='status'||a==='guard-on'||a==='guard-off')?'status':null);
+    if(a==='apply'){ setTimeout(function(){ exec("sh "+MOD+"/bin/bootanim.sh status",'cur'); },700); }
+  });
+});
+exec("sh "+MOD+"/bin/bootanim.sh status; echo GUARD_LINE=$([ -f "+CFG+"/bootanim.conf ] && grep '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf || echo SOFTBOOT_GUARD=1)",'status');
+</script>
 </body></html>

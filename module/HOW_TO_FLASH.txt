@@ -9,25 +9,45 @@
 1. 不要解压后再刷：KernelSU 只能安装「未解压的 ZIP 文件」，不支持文件夹。
    解压后选中文件夹或选中里面的 presets/bootanimation-*.zip，都会报
    "Error: specified file not found in archive"（ksud 按精确名取根目录 module.prop 失败）。
-2. 不要刷「全集包 / bundle / NOT-A-MODULE」开头的压缩包，那是给你取文件的，
-   根目录没有 module.prop，刷它必然报同样的错。
+2. 不要刷「全集包 / NOT-A-MODULE」开头的压缩包，那是给你取文件的。
 3. 不要刷 bootanimation-*.zip：那是动画素材，不是模块。
 
 【本包结构（KSU 官方规范）】
-module.prop                          根目录、精确名、LF、六个必需字段
+module.prop                          根目录、精确名、LF、六必需字段 + updateJson
 customize.sh / uninstall.sh           安装与卸载钩子
+action.sh                            管理器「执行」▶ 按钮（默认轮换并预览 5 秒）
+service.sh                           开机兜底 + 软重启守护（可关）
 HOW_TO_FLASH.txt                     本说明
 bin/bootanim.sh  bin/preview.sh      切换 / 即时预览
-config/bootanim.conf                 预设配置
-webroot/index.html                   模块 WebUI
+bin/softboot.sh                      软重启并播放一次
+config/bootanim.conf                 PRESET= 与 SOFTBOOT_GUARD=
+webroot/index.html                   模块 WebUI（< > 打开，可直接点选三套动画）
 presets/*.zip                        三套动画素材（不含 module.prop）
 system/media/bootanimation.zip       安装即生效的 systemless 覆盖文件
 
-【刷完】
-重启设备生效。KernelSU 3.x 的 system/ 挂载需要 metamodule（官方推荐 Hybrid Mount）。
-若厂商 ROM 有系统校验导致不生效，可用临时 root 即时预览通道：
-  sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
-它不依赖挂载、不需要完整重启，软重启后同样可播放。
+【怎么自定义切换哪个动画】（v1.3.0）
+方式一：模块卡片点「< > 打开」进 WebUI，点任意一套的
+        「设为开机动画 / 立即预览 / 软重启并播放」，还能设置「▶执行」按钮的动作、守护开关。
+方式二：模块卡片点「▶ 执行」，默认轮换到下一套并预览 5 秒；
+        改 /data/adb/aurora_bootanim/action.conf 的 ACTION= 可固定动作
+        （cycle / apply:abyss / preview:minimal:8 / softboot:abyss / status）。
+方式三：终端 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss
+        （status / verify / revert / preview 亦可）。
+更新检查：module.prop 配了 updateJson，管理器会自动显示「更新」按钮。
 
+【为什么之前开机/软重启还是原厂动画】
+第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了；
+本模块只换第二屏 bootanimation。KSU 3.x 的 system/ 挂载依赖 metamodule，
+没装时 systemless 覆盖不生效 → 本版 service.sh 用 AOSP 调试属性
+debug.bootanimation.path 指向模块内预设做兜底，无需 metamodule 也能生效。
+软重启（ctl.restart zygote）不重走开机流程，bootanim 不会自动拉起 →
+service.sh 的轻量守护检测到 zygote 回来后手动 ctl.start bootanim 播一次；
+也可主动执行 bin/softboot.sh 或在 WebUI 点「软重启并播放」。
+守护可在 WebUI 或 config 的 SOFTBOOT_GUARD=0 关闭。
+
+【刷完】
+重启设备生效。KernelSU 3.x 需 metamodule 才挂 system/，但本版有调试属性兜底。
+若厂商 ROM 有系统校验，可用临时 root 即时预览通道：
+  sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
 只替换第二屏开机动画，不动第一屏 splash、不刷 boot、不改系统分区。
 OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块并重启。

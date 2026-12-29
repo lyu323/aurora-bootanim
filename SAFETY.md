@@ -20,12 +20,23 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 ## 模块
 
 - 全部脚本为文本：`module.prop` / `*.sh` / `*.conf` / `*.html` / META-INF 入口；
+  `module.prop` 的 `updateJson` 是 KernelSU 官方可选元数据字段，**由管理器读取**用于显示
+  「更新」按钮，模块脚本本身不联网；门禁对该 URL 行单独豁免，其余文本仍查 `http(s)://`
   二进制内容**只有 3 套 `presets/bootanimation-*.zip`**（即动画 PNG 资源）
 - `customize.sh` 只在模块目录内准备 `system/media/bootanimation.zip`（systemless 覆盖），
   并把安装前原动画备份到 `/data/adb/aurora_bootanim/backup/`
 - `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal`，路径硬编码；`revert` 写回备份或删除覆盖文件
 - `uninstall.sh` 只清理自身配置目录；系统分区从未被直接改写，模块移除即恢复
-- 无 `post-fs-data.sh` / `service.sh`，不增加开机脚本、不产生常驻循环
+- v1.3.0 起新增官方允许的 `service.sh`（late_start service，脚本无需 metamodule 即可工作）：
+  开机时设置 `debug.bootanimation.path` 指向模块内预设做兜底；`SOFTBOOT_GUARD=1`（默认）
+  时再以每 3 秒一次 `getprop init.svc.zygote` 的极轻循环监听软重启，zygote 回来后
+  `ctl.start bootanim` 播一次。可用 `SOFTBOOT_GUARD=0` / WebUI 关闭，关闭后 service.sh
+  只设一次属性即退出。无 `post-fs-data.sh`，不新增二进制、不联网、不写系统分区
+- `action.sh`（管理器「执行」按钮）与 `webroot/index.html`（WebUI，使用官方 `ksu.exec`）
+  只调用本模块 `bin/` 下白名单脚本；动作配置 `ACTION=` 取值受白名单约束
+  （`cycle` / `apply:*` / `preview:*` / `softboot:*` / `status`），预设名限定三套
+- `bin/softboot.sh` 用户主动点击才执行：一次性后台任务等框架回来后播一次动画并退出，
+  非常驻服务；只写三个调试属性与 `ctl.restart zygote`
 - `bin/preview.sh`（= 独立 `tools/aurora-preview.sh`）走 AOSP 调试通道：
   只把 zip 复制到 `/data/local/aurora_bootanim_preview.zip`（chmod 0644），
   设置 `debug.bootanimation.path`、`ctl.start bootanim`、`service.bootanim.exit`；
@@ -49,5 +60,7 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - `ctl.restart zygote` 会软重启框架（正在用的 App 会重载），属于用户主动触发的预期行为。
 - **卡开机风险客观存在**：分辨率/压缩方式/厂商校验任一不满足都可能不显示甚至卡 logo。
   已按社区规范逐项规避并给出安全模式恢复说明，但**未在真机验证**。
-- KSU 3.x 需 metamodule 才挂 `system/`；vivo/OriginOS 等可能还原替换。
+- KSU 3.x 需 metamodule 才挂 `system/`；本版改用官方允许的脚本 + 调试属性兜底，
+  不依赖挂载，但 vivo/OriginOS 等仍可能因系统校验还原替换。
+- 第一屏厂商 logo / splash 分区不在替换范围，属系统硬边界。
 - OTA 前必须卸载模块。SHA-256 只证明文件与本仓库 CI 构建一致，不等于安全审计结论。

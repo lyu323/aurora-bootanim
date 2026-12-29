@@ -29,8 +29,11 @@ SOURCES = [
     'module.prop',
     'customize.sh',
     'uninstall.sh',
+    'action.sh',
+    'service.sh',
     'bin/bootanim.sh',
     'bin/preview.sh',
+    'bin/softboot.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
@@ -143,6 +146,13 @@ def selfcheck(path, magisk=False):
     assert 'system/media/bootanimation.zip' in names, '缺少安装即生效的 systemless 覆盖文件'
     assert 'customize.sh' in names and 'bin/preview.sh' in names
     assert 'HOW_TO_FLASH.txt' in names, '缺少防呆说明文件'
+    # 图二/图三式管理器能力：执行按钮 / WebUI / 更新检查 / 软重启守护
+    for need in ['action.sh', 'service.sh', 'bin/softboot.sh', 'webroot/index.html']:
+        assert need in names, '缺少模块能力文件: ' + need
+    assert 'updateJson=' in prop, 'module.prop 缺少 updateJson 更新检查入口'
+    assert 'ksu.exec' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec'
+    assert 'ctl.restart zygote' in z.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力'
+    assert 'SOFTBOOT_GUARD' in z.read('config/bootanim.conf').decode('utf-8','ignore'), '缺少守护开关'
     # 防呆：包内其它 zip 绝不能含有 module.prop，避免用户解压后误刷
     for n in names:
         if n.endswith('.zip') and n.startswith('presets/'):

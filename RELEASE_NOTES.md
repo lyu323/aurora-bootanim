@@ -1,50 +1,32 @@
-# 极光开机动画 AuroraBootAnim v1.2.0
+# 极光开机动画 AuroraBootAnim v1.3.0
 
-**修复刷写失败，动画全面重做得更炫酷，并把交付包做成不会刷错的形态。**
-同固定证书 `117a6c81…7d40`，预览 APK 可直接覆盖安装。
+**修复「软重启还是原来的动画」，并把管理器里的「执行 / 打开 / 更新」能力全部补齐，
+WebUI 直接点选哪套动画。** 同固定证书 `117a6c81…7d40`，预览 APK 可直接覆盖安装。
 
-## ① 刷写失败根因与修复（重点）
+## ① 软重启还是原来的动画（重点）
 
-`Error: specified file not found in archive` / `Error code: 1` 来自 ksud 的
-`_install_module`：它第一步按**精确名字**从 ZIP 根目录取 `module.prop`，取不到就报错。
-官方 issue #1621 的回复也是「该模块不符合规范，缺少必要的描述文件以及脚本」。
-所以被刷的**不是合规模块 zip**——最常见三种：解压后选了文件夹（KSU 不支持文件夹）、
-选了 `presets/` 里的 `bootanimation-*.zip`、或选了「全集包」。
-日志里那三条 `Module installed successfully!` 恰恰说明 51.79 MB 的模块包**已经装成功**，
-失败页显示的是累积日志，最后一条 error 来自随后那次误刷。
+图一那个 iQOO 字样是**第一屏厂商 bootloader / splash 分区**，任何模块都改不了，本模块只换第二屏 `bootanimation.zip`。真正导致"还是原来的动画"的是两条：
 
-本版做了防呆：
-- **唯一刷入包命名为 `FLASH-THIS-AuroraBootAnim-v1.2.0.zip`**，其余 zip 一律
-  `NOT-A-MODULE-` 前缀；全集包根目录放 `000-先读我-DO-NOT-FLASH.txt`
-- 模块包内新增 `HOW_TO_FLASH.txt`，明确「不要解压、不要刷文件夹」
-- 新增 `verify_module.sh`：按官方规范逐项自检并直接告诉你能不能刷
-- CI 新增断言：可刷包必须通过自检、全集包必须**不通过**
-- 打包器 `selfcheck()` 与门禁覆盖官方规范：根目录精确 `module.prop`、六字段各一次、
-  `id` 正则、`versionCode` 整数、LF、≤100MiB、路径合规、无符号链接、全 STORED、
-  预设包不含 `module.prop`
+- KSU 3.x 的 `system/` 挂载依赖 metamodule，没装或 `/system/media` 是软链时 systemless 覆盖不生效。官方明确**模块脚本无需 metamodule 即可工作**，所以新增 `service.sh`：开机阶段设置 AOSP 调试属性 `debug.bootanimation.path` 指向模块内预设，**不依赖挂载也能生效**。
+- 软重启（`ctl.restart zygote`）不重走开机流程，`bootanim` 服务不会自动拉起。`service.sh` 的轻量守护（`SOFTBOOT_GUARD=1` 默认开，每 3 秒一次 `getprop init.svc.zygote`，可在 WebUI 关）检测 zygote 回来后手动 `ctl.start bootanim` 播一次；另有 `bin/softboot.sh` 一次性后台任务，点「软重启并播放」即触发，播完退出、非常驻。
 
-## ② 动画全面重做（更炫酷）
+## ② 图二/图三式管理器能力
 
-360×800 / 30fps / 96 帧（进场 36 + 无缝循环 60），共用电影级分层管线：
-numpy 径向辉光底 → 低分辨率光效层（放大+模糊）→ 全分辨率 HUD 细线层 → 逐字符标题。
-新增进场能量汇聚 + 全屏光爆、同心冲击波、52 粒子能量流与拖尾、变形镜头炫光、
-高亮核心、36 刻度环、扫描进度弧、四角角标、底部进度条。
+| 入口 | 实现 |
+|---|---|
+| `<> 打开` WebUI | `webroot/index.html` 重做成交互界面：三套动画卡片（极光晶核 / 深渊心跳 / 新星诞生），各自「设为开机动画 / 立即预览 / 软重启并播放」；刷新状态、校验、停止预览、还原、守护开关、设置「▶执行」动作、输出控制台。用官方 `ksu.exec` 调本模块白名单脚本，纯本地无联网 |
+| `▶ 执行` | `action.sh`：默认轮换到下一套并预览 5 秒；`action.conf` 的 `ACTION=` 支持 `cycle` / `apply:xxx` / `preview:xxx[:秒]` / `softboot:xxx` / `status` |
+| `更新` | `module.prop` 加官方 `updateJson` 字段，指向 `update.json`；CI 生成并校验 versionCode 与 `zipUrl`（必须指向唯一可刷包），已装 v1.2.0 的设备会直接看到更新 |
+| Web 界面自定义切换 | 点任意一套即写入 `PRESET=` 并更新 `system/media/bootanimation.zip`，重启生效；想立刻看就点「立即预览」 |
 
-三套母题：`aurora` 双螺旋能量流 / 六边晶核；`abyss` 心跳破碎环 / 血月裂隙 / 心电波形；
-`minimal` 24 道射线星爆 / 同心环 / 扫描光带。预览视频章节卡改纯 ASCII + 渐变底，
-修掉中文字体豆腐块。
+`customize.sh` 同步初始化 `action.conf`、新脚本权限与安装提示；所有脚本均通过 `sh -n` 与门禁。
 
 ## ③ 保留能力
 
-预览视频（H.264 / 360×800 / 30fps / 13.3s）、零权限预览 APK、
-临时 root 与软重启即时预览（`ctl.start bootanim` / `ctl.restart zygote`）、
-三套预设切换与可回滚、Magisk 兼容包、raw 备用通道。
+v1.2.0 的电影级动画管线（360×800 / 30fps / 96 帧、双螺旋 / 心跳 / 星爆三套母题）、预览视频、零权限预览 APK、临时 root 即时预览、三套预设切换与可回滚、Magisk 兼容包、防呆命名与 `verify_module.sh`、raw 备用通道。
 
 ## 核验
 
-`bash build.sh` 本地 BUILD SUCCESSFUL；门禁通过；v3 签名有效；
-`SHA256SUMS.txt` 覆盖 6 个交付物。`apk-assets` 分支同步发布资产备用通道。
+`bash build.sh` 本地 BUILD SUCCESSFUL；门禁通过（新增 action.sh / service.sh / softboot.sh / updateJson / ksu.exec / update.json 版本一致性断言）；CI 追加全部 shell 语法、WebUI 能力、update.json 断言；v3 签名有效；`SHA256SUMS.txt` 覆盖 8 个交付物。`apk-assets` 分支同步发布资产备用通道。
 
-边界：只换第二屏动画，第一屏 splash 不动；KSU 3.x 需 metamodule 才挂 `system/`；
-部分厂商 ROM 有系统校验；OTA 前先卸载模块。`ctl.restart zygote` 会重载正在使用的 App。
-**未做真机刷入、挂载、软重启与开机播放验证**。
+边界：第一屏 splash 不动；`ctl.restart zygote` 会重载正在使用的 App；`service.sh` 守护可用 `SOFTBOOT_GUARD=0` 关闭；厂商 ROM 有系统校验、OTA 前先卸载模块。**未做真机刷入、挂载、软重启与开机播放验证**。

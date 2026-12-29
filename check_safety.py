@@ -72,7 +72,7 @@ bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
              'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip',
-             'HOW_TO_FLASH.txt']:
+             'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'bin/softboot.sh']:
     bad(need not in mn, '模块缺少 ' + need)
 # ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
 bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
@@ -102,6 +102,10 @@ for n in texts:
     s = m.read(n).decode('utf-8', 'ignore')
     if n.endswith(('.sh', '.conf', '/update-binary')):
         s = '\n'.join(l for l in s.split('\n') if not l.lstrip().startswith('#'))
+    if n.endswith('.prop'):
+        # updateJson 是 KernelSU 官方元数据字段，由管理器读取用于「更新」按钮；
+        # 模块脚本本身不联网，豁免其 URL 字符串，字段存在性另做断言。
+        s = '\n'.join(l for l in s.split('\n') if not l.startswith('updateJson='))
     parts.append(s)
 blob = '\n'.join(parts)
 for pat in ['setenforce', 'resetprop', 'mount -o rw,remount', 'rm -rf /system',
@@ -114,6 +118,22 @@ bad('ctl.start bootanim' not in blob, '模块缺少 ctl.start bootanim 即时预
 bad('debug.bootanimation.path' not in blob, '模块缺少 debug.bootanimation.path 调试通道')
 bad('ctl.restart zygote' not in blob, '模块缺少软重启支持')
 bad(b'ctl.start bootanim' not in dex, 'APK dex 缺少即时预览能力')
+# 管理器原生能力（执行 / WebUI / 更新 / 软重启）
+bad('action.sh' not in mn, '模块缺少 action.sh（管理器「执行」按钮）')
+bad('service.sh' not in mn, '模块缺少 service.sh（开机兜底 + 软重启守护）')
+bad('bin/softboot.sh' not in mn, '模块缺少 softboot.sh')
+bad('updateJson=' not in prop, 'module.prop 缺少 updateJson（管理器「更新」按钮）')
+bad('ksu.exec' not in m.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec')
+bad('SOFTBOOT_GUARD' not in m.read('config/bootanim.conf').decode('utf-8','ignore'), '配置缺少守护开关')
+bad('ctl.restart zygote' not in m.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力')
+# update.json 与模块版本一致
+import json as _json, os as _os
+up = _os.path.join(_os.path.dirname(os.path.abspath(__file__)), 'update.json')
+if _os.path.exists(up):
+    _u = _json.load(open(up, encoding='utf-8'))
+    _vc = re.search(r'^versionCode=([0-9]+)$', prop, re.M)
+    bad(not _vc or int(_u.get('versionCode', 0)) != int(_vc.group(1)), 'update.json 与 module.prop 版本码不一致')
+    bad('FLASH-THIS-' not in _u.get('zipUrl',''), 'update.json 的 zipUrl 不是唯一可刷包')
 # 防呆：包内其它 zip 不能被误当模块刷入
 for n in mn:
     if n.endswith('.zip') and n.startswith('presets/'):
