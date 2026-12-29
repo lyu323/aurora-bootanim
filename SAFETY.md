@@ -1,0 +1,34 @@
+# 安全边界
+
+## 动画帧
+
+- `tools/gen_frames.py` 纯确定性函数生成，输入只有主题名与帧序号，无网络、无外部素材、无随机种子
+- 输出 PNG 为 RGB 24 位、540×1200，desc.txt 为 LF、FPS=24，帧编号 `00000.png` 连续
+- bootanimation.zip 全 ZIP_STORED；`check_safety.py` 逐套校验：
+  ZIP 完整、全存储模式、desc.txt 格式、分段目录存在、帧编号连续、首尾帧 RGB 与尺寸、≤60MB
+
+## 模块
+
+- 全部脚本为文本：`module.prop` / `*.sh` / `*.conf` / `*.html` / META-INF 入口；
+  二进制内容**只有 3 套 `presets/bootanimation-*.zip`**（即动画 PNG 资源）
+- `customize.sh` 只在模块目录内准备 `system/media/bootanimation.zip`（systemless 覆盖），
+  并把安装前原动画备份到 `/data/adb/aurora_bootanim/backup/`
+- `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal`，路径硬编码；`revert` 写回备份或删除覆盖文件
+- `uninstall.sh` 只清理自身配置目录；系统分区从未被直接改写，模块移除即恢复
+- 无 `post-fs-data.sh` / `service.sh`，不增加开机脚本、不产生常驻循环
+- 门禁禁止 `setenforce` / `resetprop` / `mount -o rw,remount` / `dd if=` / `insmod` /
+  `splash.img` / `curl` / `wget` / `http(s)://` 等模式
+
+## 预览 APK
+
+- 清单**零 `uses-permission`**；无 `<service>` / `<receiver>` / `<provider>`；
+  无 assets、无 native so、无联网字符串
+- 动画由 `PreviewView.onDraw()` 纯 Canvas 实时重绘，Handler 只在 View 附着窗口时循环，
+  脱离窗口立即停止；不做文件读写、不执行 shell
+
+## 仍然存在的风险
+
+- **卡开机风险客观存在**：分辨率/压缩方式/厂商校验任一不满足都可能不显示甚至卡 logo。
+  已按社区规范逐项规避并给出安全模式恢复说明，但**未在真机验证**。
+- KSU 3.x 需 metamodule 才挂 `system/`；vivo/OriginOS 等可能还原替换。
+- OTA 前必须卸载模块。SHA-256 只证明文件与本仓库 CI 构建一致，不等于安全审计结论。

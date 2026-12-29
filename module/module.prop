@@ -1,0 +1,6 @@
+id=aurora_bootanim
+name=极光开机动画 AuroraBootAnim
+version=v1.0.0
+versionCode=1
+author=lyu323
+description=3 套自制 540x1200/24fps bootanimation.zip，systemless 覆盖 system/media，写前备份原动画、随时可切换与还原

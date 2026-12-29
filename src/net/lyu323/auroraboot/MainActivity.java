@@ -1,0 +1,284 @@
+package net.lyu323.auroraboot;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * 极光开机动画预览器：纯 framework Canvas 实时重绘三套动画，与 bootanimation.zip 的
+ * 帧生成器（tools/gen_frames.py）视觉一致。零权限、零联网、零 assets、无后台服务。
+ */
+public final class MainActivity extends Activity {
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private float dens;
+    private LinearLayout box;
+    private PreviewView preview;
+    private TextView info;
+    private int theme = 0; // 0 aurora / 1 abyss / 2 minimal
+    private static final String[] NAMES = {"极光晶核", "深渊心跳", "极简环"};
+    private static final String[] KEYS = {"aurora", "abyss", "minimal"};
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        dens = getResources().getDisplayMetrics().density;
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(24), dp(14), dp(28));
+        sv.addView(box, new ScrollView.LayoutParams(-1, -2));
+        setContentView(sv);
+
+        TextView title = text("极光开机动画", 22f, 0xFFF2F8FC);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        box.addView(title);
+        TextView sub = text("AuroraBootAnim · 3 套预览 · 纯本地绘制", 10f, 0xFFA9C6D2);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(14);
+        box.addView(sub, lp);
+
+        preview = new PreviewView(this);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, dp(440));
+        plp.bottomMargin = dp(12);
+        box.addView(preview, plp);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] chips = new TextView[NAMES.length];
+        for (int i = 0; i < NAMES.length; i++) {
+            final int p = i;
+            TextView c = chip(NAMES[i]);
+            chips[i] = c;
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    theme = p;
+                    preview.setTheme(p);
+                    for (int j = 0; j < chips.length; j++) paintChip(chips[j], j == p);
+                    info.setText(hint(p));
+                }
+            });
+            row.addView(c);
+            paintChip(c, i == theme);
+        }
+        box.addView(row);
+
+        LinearLayout card = card();
+        info = text(hint(theme), 11f, 0xFFF2F8FC);
+        info.setLineSpacing(dp(3), 1f);
+        card.addView(info);
+        TextView copy = chip("复制切换命令");
+        paintChip(copy, false);
+        copy.setTextColor(0xFFF2F8FC);
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("auroraboot",
+                            "sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply " + KEYS[theme]));
+                    Toast.makeText(MainActivity.this, "已复制切换命令", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = dp(8);
+        card.addView(copy, cp);
+
+        LinearLayout safe = card();
+        TextView st = text("只替换第二屏 bootanimation.zip，不动第一屏 splash；ZIP 为存储模式、PNG 为 RGB 24 位、desc.txt 为 LF。模块 systemless 覆盖，写前备份原动画，随时可切换与还原。不联网、无后台服务、不改系统分区。", 10f, 0xFFA9C6D2);
+        st.setLineSpacing(dp(3), 1f);
+        safe.addView(st);
+    }
+
+    private String hint(int p) {
+        switch (p) {
+            case 1: return "深渊心跳 · 暗红渐变 / 濒死心跳血月 / 灰烬雨 / 裂隙；part0 进场 36 帧，part1 循环 24 帧。";
+            case 2: return "极简环 · 深空底 / 双色渐次点亮圆环 / 中心光点；体积最小，低配机首帧最快。";
+            default: return "极光晶核 · 双色极光丝带 / 菱形晶核 / 星点；540×1200、24fps，part0 进场、part1 无缝循环直到系统就绪。";
+        }
+    }
+
+    private TextView text(String s, float size, int color) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(Color.argb(42, 8, 24, 34));
+        g.setCornerRadius(22 * dens);
+        g.setStroke(Math.max(1, (int) dens), Color.argb(70, 127, 240, 198));
+        c.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(12);
+        box.addView(c, lp);
+        return c;
+    }
+
+    private TextView chip(String s) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(11f); t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(8), dp(9), dp(8), dp(9));
+        t.setClickable(true);
+        return t;
+    }
+
+    private void paintChip(TextView t, boolean on) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(on ? Color.argb(190, 127, 240, 198) : Color.argb(30, 8, 24, 34));
+        g.setCornerRadius(14 * dens);
+        g.setStroke(Math.max(1, (int) dens), Color.argb(on ? 150 : 60, 127, 240, 198));
+        t.setBackground(g);
+        t.setTextColor(on ? 0xFF08202A : 0xFFF2F8FC);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        lp.setMargins(dp(2), dp(4), dp(2), dp(2));
+        t.setLayoutParams(lp);
+    }
+
+    private int dp(float v) { return (int) (v * dens + 0.5f); }
+
+    /** 25fps 的纯 Canvas 预览，只在窗口可见时循环。 */
+    static final class PreviewView extends View {
+        private final Handler h = new Handler(Looper.getMainLooper());
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float d;
+        private float t = 0f;
+        private int theme = 0;
+        private boolean running = false;
+
+        PreviewView(Context c) { super(c); d = c.getResources().getDisplayMetrics().density; txt.setTextAlign(Paint.Align.CENTER); txt.setTextSize(30f); }
+
+        void setTheme(int v) { theme = v; t = 0f; invalidate(); }
+
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!running) return;
+                t += 0.045f;
+                if (t > 1f) t -= 1f;
+                invalidate();
+                h.postDelayed(this, 40L);
+            }
+        };
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            running = true;
+            h.post(tick);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            running = false;
+            h.removeCallbacks(tick);
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onDraw(Canvas cv) {
+            super.onDraw(cv);
+            int w = getWidth(), ht = getHeight();
+            float p = (float) (t * Math.PI * 2);
+            int top, bot;
+            if (theme == 0) { top = 0xFF0B182A; bot = 0xFF040C16; }
+            else if (theme == 1) { top = 0xFF12060C; bot = 0xFF030206; }
+            else { top = 0xFF080E14; bot = 0xFF03060A; }
+            LinearGradient g = new LinearGradient(0, 0, 0, ht, top, bot, Shader.TileMode.CLAMP);
+            fill.setShader(g);
+            cv.drawRect(0, 0, w, ht, fill);
+            fill.setShader(null);
+
+            float cx = w / 2f, cy = ht * 0.44f;
+            line.setStyle(Paint.Style.STROKE);
+
+            if (theme == 0) {
+                for (int k = 0; k < 2; k++) {
+                    Path path = new Path();
+                    for (int x = 0; x <= w; x += 4) {
+                        float y = cy - ht * 0.06f
+                                + (float) Math.sin(x / (double) w * 4.2 + p + k * 1.7) * (k == 0 ? 26 : 20) * d;
+                        if (x == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
+                    line.setColor(k == 0 ? 0xFF5AF0BE : 0xFF6EBEFF);
+                    line.setStrokeWidth(2.2f * d);
+                    cv.drawPath(path, line);
+                }
+                float r = (10 + 4 * (float) Math.sin(p)) * d;
+                Path dia = new Path();
+                dia.moveTo(cx, cy - r * 1.6f); dia.lineTo(cx + r, cy);
+                dia.lineTo(cx, cy + r * 1.6f); dia.lineTo(cx - r, cy); dia.close();
+                line.setColor(0xFF96FFE1); line.setStrokeWidth(2f * d);
+                cv.drawPath(dia, line);
+                fill.setStyle(Paint.Style.FILL); fill.setColor(0xFF96FFE1);
+                for (int i = 0; i < 14; i++) {
+                    double a = p * 0.4 + i * 1.37;
+                    float sx = (float) (0.5 + 0.42 * Math.cos(a)) * w;
+                    float sy = (float) (0.5 + 0.4 * Math.sin(a * 1.3)) * ht;
+                    cv.drawCircle(sx, sy, 1.6f * d, fill);
+                }
+                txt.setColor(0xFF96E6D7);
+                cv.drawText("A U R O R A", cx, ht - 42f * d, txt);
+            } else if (theme == 1) {
+                double beat = Math.pow(Math.max(0, Math.sin(p)), 6) + 0.35 * Math.pow(Math.max(0, Math.sin(p - 0.7)), 6);
+                float r = (24 + 7 * (float) beat) * d;
+                for (int i = 3; i >= 1; i--) {
+                    line.setColor(Color.argb(210, (int) (120 + 40 * beat), 30, 60));
+                    line.setStrokeWidth(2f * d);
+                    cv.drawCircle(cx, cy, r * i / 2f, line);
+                }
+                fill.setStyle(Paint.Style.FILL); fill.setColor(0xFF060308);
+                cv.drawCircle(cx, cy, r / 2f, fill);
+                line.setColor(0xFFDC465F); cv.drawCircle(cx, cy, r / 2f, line);
+                for (int i = 0; i < 22; i++) {
+                    double a = i * 2.399;
+                    float sx = (float) (0.5 + 0.48 * Math.cos(a + p * 0.12)) * w;
+                    float sy = (float) (((i / 22.0 + t * 0.6) % 1.0) * ht);
+                    line.setColor(0xFF963C4B); line.setStrokeWidth(1.2f * d);
+                    cv.drawLine(sx, sy, sx - 2 * d, sy + 9 * d, line);
+                }
+                line.setColor(0xFFEB5069); line.setStrokeWidth(2f * d);
+                Path cr = new Path();
+                cr.moveTo(cx - 3 * d, cy - 34 * d); cr.lineTo(cx + 2 * d, cy - 12 * d);
+                cr.lineTo(cx - 2 * d, cy + 8 * d); cr.lineTo(cx + 3 * d, cy + 32 * d);
+                cv.drawPath(cr, line);
+                txt.setColor(0xFFBE6E7D);
+                cv.drawText("K S U Y U", cx, ht - 42f * d, txt);
+            } else {
+                float r = (42 + 3 * (float) Math.sin(p)) * d;
+                line.setColor(0xFF78EBC8); line.setStrokeWidth(2f * d);
+                cv.drawArc(cx - r, cy - r, cx + r, cy + r, -90, 270, false, line);
+                line.setColor(0xFF5A96BE); line.setStrokeWidth(1f * d);
+                cv.drawArc(cx - r - 12 * d, cy - r - 12 * d, cx + r + 12 * d, cy + r + 12 * d,
+                        90, 260, false, line);
+                fill.setStyle(Paint.Style.FILL); fill.setColor(0xFFC8FAEB);
+                cv.drawCircle(cx, cy, 3 * d, fill);
+                txt.setColor(0xFF8CC8BE);
+                cv.drawText("AURORA  BOOT", cx, ht - 42f * d, txt);
+            }
+        }
+    }
+}

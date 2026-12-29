@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""发布门禁：APK 安全断言 + bootanimation.zip 格式断言 + 模块纯文本/资源断言。"""
+import sys, zipfile, io, subprocess, os, re, struct
+
+apk, mod, bt, outdir, root = sys.argv[1:6]
+
+def bad(cond, msg):
+    if cond: raise SystemExit('检查失败: ' + msg)
+
+# ---------- 预览 APK ----------
+z = zipfile.ZipFile(apk)
+bad(z.testzip() is not None, 'APK ZIP 损坏')
+names = z.namelist()
+bad(any(n.startswith(('lib/', 'assets/')) for n in names), 'APK 不应含 native/asset 二进制')
+dex = z.read('classes.dex')
+for s in [b'INTERNET', b'http://', b'https://', b'setenforce', b'resetprop',
+          b'dd if=', b'insmod', b'rm -rf /system', b'curl ', b'wget ']:
+    bad(s in dex, 'dex 含危险/联网字符串: ' + s.decode())
+tree = subprocess.run([bt + '/aapt2', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', apk],
+                      capture_output=True, text=True).stdout
+bad('android.permission.INTERNET' in tree, '清单声明了 INTERNET 权限')
+bad('E: service' in tree or 'E: receiver' in tree or 'E: provider' in tree, '清单含后台组件')
+bad('android:testOnly' in tree, '清单含 testOnly')
+print('APK: 零权限/零联网/零后台组件/零 assets')
+
+# ---------- bootanimation.zip ----------
+PRESETS = ['aurora', 'abyss', 'minimal']
+for p in PRESETS:
+    f = os.path.join(outdir, 'bootanimation-%s.zip' % p)
+    bad(not os.path.isfile(f), '缺少 ' + f)
+    bad(os.path.getsize(f) > 60 * 1024 * 1024, '动画包超过 60MB 社区上限: ' + f)
+    zz = zipfile.ZipFile(f)
+    bad(zz.testzip() is not None, '动画包 ZIP 损坏: ' + f)
+    inf = zz.infolist()
+    bad(not all(i.compress_type == zipfile.ZIP_STORED for i in inf), '动画包必须为存储模式: ' + f)
+    desc = zz.read('desc.txt')
+    bad(b'\r' in desc, 'desc.txt 必须是 LF 换行')
+    lines = desc.decode('ascii').strip().split('\n')
+    m = re.fullmatch(r'(\d+) (\d+) (\d+)', lines[0])
+    bad(m is None, 'desc.txt 首行格式错误')
+    W, H, FPS = map(int, m.groups())
+    bad(not (1 <= FPS <= 30), 'FPS 应在 1..30，避免开机 PPT')
+    bad(len(lines) < 2, 'desc.txt 缺少分段行')
+    parts = []
+    for l in lines[1:]:
+        mm = re.fullmatch(r'([pc]) (\d+) (\d+) (\S+)', l.strip())
+        bad(mm is None, 'desc.txt 分段行格式错误: ' + l)
+        parts.append(mm.group(4))
+    frames = {}
+    for part in parts:
+        fs = sorted(n for n in zz.namelist() if n.startswith(part + '/') and n.endswith('.png'))
+        bad(len(fs) < 2, '%s 帧数不足: %s' % (p, part))
+        nums = [int(os.path.basename(n)[:-4]) for n in fs]
+        bad(nums != list(range(len(nums))), '%s/%s 帧编号不连续' % (p, part))
+        frames[part] = fs
+    # 抽检首尾帧：必须 RGB 24 位且尺寸与 desc.txt 一致
+    try:
+        from PIL import Image
+        for part, fs in frames.items():
+            for n in (fs[0], fs[-1]):
+                im = Image.open(io.BytesIO(zz.read(n)))
+                bad(im.mode != 'RGB', '%s 不是 RGB 24 位: %s' % (p, n))
+                bad(im.size != (W, H), '%s 尺寸与 desc.txt 不符: %s' % (p, n))
+    except ImportError:
+        pass
+    print('bootanimation %-8s: %d 帧, %dx%d @ %dfps, STORED, %.2f MB' %
+          (p, sum(len(v) for v in frames.values()), W, H, FPS, os.path.getsize(f) / 1048576))
+
+# ---------- 模块 zip ----------
+m = zipfile.ZipFile(mod)
+bad(m.testzip() is not None, '模块 ZIP 损坏')
+mn = m.namelist()
+for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh',
+             'config/bootanim.conf', 'webroot/index.html']:
+    bad(need not in mn, '模块缺少 ' + need)
+texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml',
+                                     '/update-binary', '/updater-script'))]
+allowed_bin = ('presets/', 'system/media/')
+other = [n for n in mn if n not in texts and not n.endswith('/') and not n.startswith(allowed_bin)]
+bad(bool(other), '模块含非白名单二进制: ' + repr(other))
+for p in PRESETS:
+    bad('presets/bootanimation-%s.zip' % p not in mn, '模块缺少预设 ' + p)
+blob = ''.join(m.read(n).decode('utf-8', 'ignore') for n in texts)
+for pat in ['setenforce', 'resetprop', 'mount -o rw,remount', 'rm -rf /system',
+            'dd if=', 'insmod', 'http://', 'https://', 'curl ', 'wget ', 'splash.img',
+            'mkswap', 'chmod 777', 'ro.debuggable']:
+    bad(pat in blob, '模块文本含危险模式: ' + pat)
+bad('bootanimation.zip' not in blob, '模块未引用 bootanimation.zip')
+print('模块: 纯文本脚本 + 3 套预设资源，无危险模式')
+print('全部检查通过')

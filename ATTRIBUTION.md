@@ -1,0 +1,46 @@
+# 调研来源与取舍
+
+代码与全部动画帧均为本项目原创：Python 逐帧绘制、纯 Java 预览、纯 shell 模块，
+未复制任何仓库源码、未使用第三方图片/音频/字体素材、未内置任何二进制工具。
+以下列出参考的公开资料，以及被采纳或明确拒绝的做法。
+
+## AOSP / 官方文档
+
+- `bootanimation format`（AOSP 文档）：动画文件查找顺序
+  `/system/media/bootanimation-encrypted.zip` → `/system/media/bootanimation.zip` → `/oem/media/bootanimation.zip`；
+  zip 内为 `desc.txt` + `partN/` PNG 帧；首行 `WIDTH HEIGHT FPS`，后续行
+  `TYPE COUNT PAUSE PATH [#RGBHEX CLOCK]`；`p` 可被启动完成打断、`c` 必须播完、
+  `COUNT=0` 无限循环、帧需按序命名并依序写入 zip。本项目据此用
+  `p 1 0 part0` + `p 0 0 part1`（不用 `c`，避免拖慢进系统）。
+- Android 12 开机动画定制指南：`bootanimation` 是 init 启动的 native 进程，
+  **zip 必须用 `zip -0` 存储模式**，PNG 尺寸须与 desc.txt 一致，帧名连续；
+  `debug.bootanimation.path` 与 `ctl.start bootanim` 可做免重启预览。
+- 野火 Android 动画文档同样强调无压缩 zip、desc.txt 用 LF、避免多余空行与文件。
+
+## 玩机社区
+
+- 酷安《手把手教你制作开机动画》：PNG 建议 **24 位色深**、帧名位数统一且连续；
+  压缩级别**必须「仅存储」**，否则播放失败；zip 权限 755；**包体积会影响卡第一屏时间**，
+  过大甚至会「播成 PPT」；建议开机动画模块带预览功能避免反复重启调试。
+  → 本项目采纳 RGB 24 位、STORED、连续编号、严格控制体积，并额外做了预览 APK。
+- MT 论坛《自制开机动画》：该方法**只能替换第二屏**，第一屏 splash 强行刷极易变砖；
+  建议帧率 20~24、不超过 30，动画 4~8 秒，包 ≤60MB；**OTA 升级前必须卸载模块**；
+  卡开机可按音量减进 Magisk 安全模式卸载；ColorOS 13+ / HyperOS / OriginOS 校验更严格。
+  → 本项目 FPS 24、总时长 2.5 秒、单套 ≤6.5MB，并把这些边界写进 README/WebUI。
+- KernelSU 模块库「原神开机动画」：KernelSU 3.x 起自身不做挂载，
+  模块 `system/` 要靠 **metamodule**（推荐 Hybrid Mount）；`/system/media` 是
+  `/product/media` 软链，只有能跟随软链的 magic mount 才覆盖得到；
+  确认挂上与否可对比 `stat -c %s /system/media/bootanimation.zip` 与模块内文件大小。
+  → 本项目 `customize.sh` 只提示不阻断，`status` 打印两处大小便于核对。
+- ColorOS 开机动画模块：WebUI 转换视频/GIF、由模块 systemless 挂载替换，
+  **不直接改系统分区**；故障恢复用
+  `adb shell su -c 'touch /data/adb/modules/<id>/disable'` 后重启。
+  → 本项目采用同样的 systemless 路径与 disable 恢复说明。
+
+## 明确不做
+
+不改第一屏 splash、不刷 boot/vendor 分区、不 `setenforce 0`、不 `resetprop` 伪装机型、
+不改温控/SELinux/ZRAM/CPU 频率、不注入 Zygote、不联网、不开机自启额外服务、
+不加开机音频（避免音频权限与厂商差异）、不内置任何 so/jar/二进制工具。
+社区常见的「禁用 cached_apps_freezer / 提高刷新率 / 关闭温控」等玄学调参一概不碰。
+`check_safety.py` 会对其中关键字做发布门禁。
