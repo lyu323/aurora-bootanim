@@ -1,9 +1,9 @@
 #!/system/bin/sh
 # 极光开机动画 · 开机完成钩子（KernelSU 官方标准模块文件）
 #
-# 在 sys.boot_completed=1 之后由管理器执行一次：把调试属性重新对齐到当前预设，
-# 并把「本次开机」的关键状态写进 $CFG/boot.state，供 WebUI「一键诊断」读取。
-# 与 service.sh 的开机兜底互补：即使 service.sh 未启动，开机完成后也会补一次。
+# 在 sys.boot_completed=1 之后由管理器执行一次：记录本次开机的真实路径与 bind 状态
+# 到 $CFG/boot.state，供 WebUI「一键诊断」读取；不做任何挂载/属性改动。
+# （真正让动画生效的是 post-fs-data.sh 的早期 bind，不是这里的调试属性。）
 # 非常驻、不循环、不联网、不写系统分区、不改 SELinux/温控。
 set +e
 MOD=/data/adb/modules/aurora_bootanim
@@ -18,11 +18,13 @@ case "$P" in aurora|abyss|minimal|nebula) ;; *) P=aurora ;; esac
 ZIP="$MOD/presets/bootanimation-$P.zip"
 [ -f "$ZIP" ] || exit 0
 
-setprop debug.bootanimation.path "$ZIP" 2>/dev/null
 {
   echo "boot_completed=$(getprop sys.boot_completed)"
   echo "preset=$P"
-  echo "debug_path=$(getprop debug.bootanimation.path)"
+  echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
+  echo "detected_paths=$([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.state" || echo 无)"
+  echo "bound_paths=$([ -f "$CFG/bind.state" ] && tr '\n' ' ' < "$CFG/bind.state" || echo 无)"
+  echo "bound_count=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)"
   echo "systemless=$([ -f "$MOD/system/media/bootanimation.zip" ] && wc -c < "$MOD/system/media/bootanimation.zip" || echo 缺失)"
   echo "metamodule=$([ -d /data/adb/metamodule ] && echo 已安装 || echo 未安装)"
   echo "time=$(date '+%m-%d %H:%M:%S')"

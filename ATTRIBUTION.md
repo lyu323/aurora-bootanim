@@ -147,3 +147,32 @@
 - KernelSU 官方模块指南与一次性脚本文档确认 `action.sh` 在 root shell 中运行、
   WebUI 通过 `ksu.exec` 与模块交互；本版把 WebUI 内联诊断命令抽成 `bin/diag.sh`，
   两种入口共用同一白名单脚本，避免长命令在 WebView 内的转义差异。
+
+## 开机动画真实路径与早期挂载（v1.5.0 新增）
+
+- AOSP `BootAnimation.cpp` 的候选路径数组（Android 10+）：
+  `/apex/com.android.bootanimation/etc/bootanimation.zip`、
+  `/product/media/bootanimation[-dark].zip`、`/oem/media/bootanimation.zip`、
+  `/system/media/bootanimation-encrypted.zip`（`vold.decrypt=1`）、
+  `/system/media/bootanimation.zip`；按数组顺序取第一个 `access(..., R_OK)` 成功的。
+  `bootanimation_main.cpp` 只读 `debug.sf.nobootanimation`；**全文没有
+  `debug.bootanimation.path`**。AOSP `FORMAT.md` 的调试技巧是覆盖 zip 后
+  `setprop service.bootanim.exit 0` 再 `setprop ctl.start bootanim`。
+- SurfaceFlinger 的 `StartPropertySetThread` 先写 `service.bootanim.exit=0`、
+  `service.bootanim.progress=0`，再 `ctl.start=bootanim`；WMS 在启动完成时写
+  `service.bootanim.exit=1`，BootAnimation 的 `checkExit()` 读到 1 即退出。
+  → 手动拉起前必须先清退出标志，否则动画立刻结束。
+- KernelSU 官方「救砖」文档：`on_post_fs_data` 阶段在**开机动画前**；
+  「Difference with Magisk」文档确认 `post-fs-data.sh` 语义一致、
+  `service.sh` 为 late_start 非阻塞阶段，并额外提供 `post-mount` / `boot-completed`。
+- KernelSU 模块库「原神开机动画」：KSU 3.x 的 `system/` 需要 metamodule 才挂载，
+  `/system/media` 常是 `/product/media` 的软链，只有 Hybrid Mount 能跟随；
+  并明确「只写 `/system/media`，不要往模块里加 `product/`」。
+- Magisk Module 的「Custom Bootanimation」：用 `post-fs-data.sh` 在系统启动时
+  **bind-mount** `bootanimation.zip`，动态判定分区，宣称不需要 meta-overlayfs /
+  magic mount，Android 15/16 实测；「Mi Boot Replacer」同样用 root 级 bind-mount。
+- 社区排查经验：`strings /system/bin/bootanimation | grep bootanimation.zip`
+  是定位这台机器真实候选路径的可靠手段；国产 ROM 还可能用 `/my_product`、
+  `/vendor/media`、`/cust/media` 等私有路径。
+
+以上为公开规范与社区实践引用，本项目不含任何来自上游的二进制或闭源模块。

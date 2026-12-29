@@ -22,6 +22,7 @@ boot-completed.sh                    官方开机完成钩子：补一次属性�
 HOW_TO_FLASH.txt                     本说明
 bin/bootanim.sh  bin/preview.sh      切换 / 即时预览
 bin/softboot.sh                      软重启并播放一次
+bin/mount.sh                         真实路径探测 / bind / unbind / status
 bin/diag.sh                          一键诊断（WebUI 与终端共用）
 config/bootanim.conf                 PRESET= 与 SOFTBOOT_GUARD=
 webroot/index.html                   模块 WebUI（< > 打开，可直接点选四套动画 + 一键诊断）
@@ -64,3 +65,20 @@ OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块�
 兼容包是 Release 里单独的 MAGISK-ONLY-AuroraBootAnim-*.zip，不在本包与全集包内
 （GitHub 仓库单文件上限 100MB，故拆分）。KSU 管理器请刷 FLASH-THIS-*.zip，
 不要刷 MAGISK-ONLY 包；全集包 NOT-A-MODULE-*-bundle.zip 只是取文件用，任何管理器都不要刷。
+
+【v1.5.0 为什么之前刷了没效果 / 现在怎么生效】
+AOSP 的 bootanimation 没有 debug.bootanimation.path 属性，它按
+/apex > /product > /oem > /system 的固定顺序读第一个存在的 bootanimation.zip；
+而且 bootanim 在 SurfaceFlinger 之后、Zygote 之前就被拉起，late_start 的 service.sh
+来不及。所以旧版「service.sh 设调试属性」等于没改，只放 system/media 也常被
+/product/media 抢先，KSU 3.x 没装 metamodule 时 system/ 干脆不挂。
+
+本版在 post-fs-data（官方明确的「开机动画前」阶段）用 strings 探测本机真实路径，
+再用 mount -o bind 把当前预设覆盖到这些已存在的文件上：不依赖 metamodule、
+不 remount 分区、不写系统分区、不改 SELinux，重启自动消失，卸载/还原会 umount。
+装了 Hybrid Mount 也没冲突。
+
+刷完重启即可生效。想确认：WebUI「一键诊断」看 detected_paths / bound_count /
+early_state；或终端 sh bin/mount.sh status。
+若 bound_count=0：在 WebUI 点「重新探测并绑定」，或完整重启一次（安全模式、
+late-load 下 post-fs-data 不会执行）。

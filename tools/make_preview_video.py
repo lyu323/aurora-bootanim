@@ -66,7 +66,7 @@ def read_frames(z, part):
 
 def build(outdir, outmp4):
     seq = []
-    head = title_card('AURORA  BOOTANIM', 'FOUR PRESETS  /  v1.4.1 SHOWCASE', (127, 240, 198))
+    head = title_card('AURORA  BOOTANIM', 'FOUR PRESETS  /  v1.5.0 SHOWCASE', (127, 240, 198))
     seq += [head] * 18
     last = head
 

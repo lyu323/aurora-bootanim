@@ -27,7 +27,7 @@ button.gray{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);c
 .out{background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px;font:11px/1.65 ui-monospace,SFMono-Regular,monospace;color:#9FE8C8;min-height:56px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .foot{font-size:11px;color:#88A8B8;line-height:1.8;margin-top:6px}.st{font-size:12px;color:#CFE4EE;line-height:1.9}
 </style></head><body>
-<div class="hd"><div><h1>极光开机动画</h1><div class="sub">AuroraBootAnim · 4 套自制 360×800 / 30fps / 96 帧</div></div><span class="badge" id="ver">v1.4.1 · WebUI</span></div>
+<div class="hd"><div><h1>极光开机动画</h1><div class="sub">AuroraBootAnim · 4 套自制 360×800 / 30fps / 96 帧</div></div><span class="badge" id="ver">v1.5.0 · WebUI</span></div>
 
 <div class="card"><div class="sec">① 选一套动画</div><div class="k" id="cur">当前预设：读取中…</div><div class="grid" id="grid"></div><div class="foot">「设为开机动画」重启后生效；「立即预览」用 AOSP 调试通道随点随播；「软重启并播放」软重启后自动播一次。</div></div>
 
@@ -60,10 +60,17 @@ button.gray{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);c
 </select></div>
 <div class="foot">「一键诊断」把 systemless 挂载、调试属性、zygote 状态、守护心跳、开机完成钩子、metamodule 一次列全，动画没生效时先看这里；执行动作也可在终端改 /data/adb/aurora_bootanim/action.conf。</div></div>
 
-<div class="card"><div class="sec">③ 输出</div><div class="out" id="out">就绪。点上面的按钮即可执行（KernelSU WebUI 的 root shell 通道）。</div><div class="row" style="margin-top:8px"><button class="gray" data-act="clear">清空输出</button><button class="gray" data-act="help">命令速查</button></div></div>
+<div class="card"><div class="sec">③ 真实路径与绑定通道（决定动画是否生效）</div>
+<div class="st" id="ch">读取中…</div>
+<div class="row" style="margin-top:8px">
+  <button data-act="probe">重新探测路径</button><button data-act="bind">重新探测并绑定</button><button class="gray" data-act="unbind">解除绑定</button>
+</div>
+<div class="foot">bootanim 在 SurfaceFlinger 后立刻按固定顺序读 zip（/apex &gt; /product &gt; /oem &gt; /system），AOSP 没有 debug.bootanimation.path 属性，late_start 的 service.sh 也太晚。<b>本版在 post-fs-data（开机动画前）bind 到探测出的真实路径</b>，不依赖 metamodule、不改分区，重启自动消失。装了 Hybrid Mount 时 systemless 覆盖同样可用。</div></div>
 
-<div class="card"><div class="sec">④ 更新与边界</div><div class="st" id="st">读取状态中…</div><div class="k" style="margin-top:10px">更新检查</div><div class="v">module.prop 已配 <span class="pill">updateJson</span>，管理器会自动检查新版本并显示「更新」；Release 资产里的 <b>FLASH-THIS-*.zip</b> 是唯一可刷包，<b>NOT-A-MODULE-*</b> 开头的都是取文件用的，不要刷。</div>
-<div class="foot">只替换第二屏开机动画，第一屏 splash / bootloader logo 由厂商分区绘制，任何模块都改不了；不刷 boot、不改系统分区、不改 SELinux/温控、不联网、不装二进制。KSU 3.x 的 system/ 挂载需 metamodule；本版 service.sh + boot-completed.sh 已用调试属性兜底，没 metamodule 也能生效。OTA 升级前请先卸载本模块。</div></div>
+<div class="card"><div class="sec">④ 输出</div><div class="out" id="out">就绪。点上面的按钮即可执行（KernelSU WebUI 的 root shell 通道）。</div><div class="row" style="margin-top:8px"><button class="gray" data-act="clear">清空输出</button><button class="gray" data-act="help">命令速查</button></div></div>
+
+<div class="card"><div class="sec">⑤ 更新与边界</div><div class="st" id="st">读取状态中…</div><div class="k" style="margin-top:10px">更新检查</div><div class="v">module.prop 已配 <span class="pill">updateJson</span>，管理器会自动检查新版本并显示「更新」；Release 资产里的 <b>FLASH-THIS-*.zip</b> 是唯一可刷包，<b>NOT-A-MODULE-*</b> 开头的都是取文件用的，不要刷。</div>
+<div class="foot">只替换第二屏开机动画，第一屏 splash / bootloader logo 由厂商分区绘制，任何模块都改不了；不刷 boot、不改系统分区、不改 SELinux/温控、不联网、不装二进制。KSU 3.x 的 system/ 挂载需 metamodule，但本版靠 post-fs-data 早期 bind 兜底，没 metamodule 也能生效。OTA 升级前请先卸载本模块。</div></div>
 
 <script>
 var MOD='/data/adb/modules/aurora_bootanim', CFG='/data/adb/aurora_bootanim';
@@ -79,6 +86,15 @@ function paint(s){
   if(m){ var p=m[1]; P.forEach(function(x){ var e=document.getElementById('i-'+x[0]); if(e) e.className='item'+(x[0]===p?' on':''); }); document.getElementById('cur').textContent='当前预设：'+p; }
   var g=/guard=([0-9]+)/.exec(s||'');
   if(g) document.getElementById('st').textContent='软重启守护：'+({0:'已关闭',1:'常驻（zygote 重启后自动播一次）',2:'限时（开机后 10 分钟内守护）'}[g[1]]||g[1]);
+  var bc=/bound_count=([0-9]+)/.exec(s||'');
+  var dp=/detected_paths=(.*)/.exec(s||'');
+  var es=/early_state=(.*)/.exec(s||'');
+  if(dp||bc){
+    var n=bc?bc[1]:'0', paths=(dp?dp[1]:'').trim();
+    document.getElementById('ch').innerHTML='早期阶段：<b>'+(es?es[1].trim():'未执行')+'</b><br>'+
+      '已绑定路径数：<b>'+n+'</b>　'+(n&&n!=='0'?'✔ 下次开机应生效':'✘ 未覆盖，点「重新探测并绑定」')+'<br>'+
+      '探测到的真实路径：<span class="pill">'+(paths||'未探测').replace(/ /g,'</span> <span class="pill">')+'</span>';
+  }
 }
 function exec(cmd, tag){
   println('$ '+cmd);
@@ -107,6 +123,9 @@ function cmd(a,p){
     case 'softboot': return "sh "+MOD+"/bin/softboot.sh "+p;
     case 'status': return "sh "+MOD+"/bin/bootanim.sh status; echo guard=$(grep '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf 2>/dev/null | tail -n1 | cut -d= -f2-)";
     case 'diag': return "sh "+MOD+"/bin/diag.sh";
+    case 'probe': return "sh "+MOD+"/bin/mount.sh probe; sh "+MOD+"/bin/mount.sh status";
+    case 'bind': return "sh "+MOD+"/bin/mount.sh probe; sh "+MOD+"/bin/mount.sh remount; sh "+MOD+"/bin/mount.sh status";
+    case 'unbind': return "sh "+MOD+"/bin/mount.sh unbind; sh "+MOD+"/bin/mount.sh status";
     case 'verify': return "sh "+MOD+"/bin/bootanim.sh verify";
     case 'stop': return "sh "+MOD+"/bin/preview.sh --stop";
     case 'revert': return "sh "+MOD+"/bin/bootanim.sh revert";
@@ -115,7 +134,7 @@ function cmd(a,p){
     case 'guard-off': return guard(0,'已关闭守护（下次完整开机生效）');
     case 'action-set': return "echo ACTION="+document.getElementById('act').value+" > "+CFG+"/action.conf; echo 执行按钮已设为："+document.getElementById('act').value+"; grep '^ACTION=' "+CFG+"/action.conf";
     case 'action-now': return "sh "+MOD+"/action.sh";
-    case 'help': return "echo 'diag | apply <preset> | preview <preset> [秒] | softboot <preset> | status | verify | revert | action.sh'";
+    case 'help': return "echo 'diag | probe | bind | unbind | apply <preset> | preview <preset> [秒] | softboot <preset> | status | verify | revert | action.sh'";
     default: return '';
   }
 }
@@ -134,10 +153,10 @@ document.querySelectorAll('button[data-act]').forEach(function(b){
     if(a==='clear'){ out.textContent=''; return; }
     var c=cmd(a,p); if(!c) return;
     toast(a==='apply'?'已设为 '+p+'，重启生效':'正在执行…');
-    exec(c, (a==='status'||a==='diag'||a.indexOf('guard-')===0)?'yes':null);
+    exec(c, (a==='status'||a==='diag'||a==='probe'||a==='bind'||a==='unbind'||a.indexOf('guard-')===0)?'yes':null);
     if(a==='apply') setTimeout(function(){ exec("sh "+MOD+"/bin/bootanim.sh status",'yes'); },700);
   });
 });
-exec("sh "+MOD+"/bin/bootanim.sh status; echo guard=$(grep '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf 2>/dev/null | tail -n1 | cut -d= -f2-); echo action=$(grep '^ACTION=' "+CFG+"/action.conf 2>/dev/null | tail -n1 | cut -d= -f2-)",'yes');
+exec("sh "+MOD+"/bin/diag.sh; echo guard=$(grep '^SOFTBOOT_GUARD=' "+CFG+"/bootanim.conf 2>/dev/null | tail -n1 | cut -d= -f2-); echo action=$(grep '^ACTION=' "+CFG+"/action.conf 2>/dev/null | tail -n1 | cut -d= -f2-)",'yes');
 </script>
 </body></html>

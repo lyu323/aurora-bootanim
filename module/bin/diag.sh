@@ -24,14 +24,25 @@ echo "zygote_svc=$(getprop init.svc.zygote 2>/dev/null)"
 echo "zygote_pid=$(pidof zygote64 zygote 2>/dev/null | tr ' ' ',')"
 echo "boot_completed=$(getprop sys.boot_completed 2>/dev/null)"
 echo "metamodule=$([ -d /data/adb/metamodule ] && echo 已安装 || echo 未安装)"
+echo "detected_paths=$([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.state" || echo 未探测)"
+echo "bound_paths=$([ -f "$CFG/bind.state" ] && tr '\n' ' ' < "$CFG/bind.state" || echo 无)"
+echo "bound_count=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)"
+echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
+echo "bootanim_strings=$(strings /system/bin/bootanimation 2>/dev/null | grep -oE '/[a-zA-Z0-9_./-]*bootanimation[^ ]*\.zip' | sort -u | tr '\n' ' ')"
 echo "=== 判定 ==="
-if [ -n "$(getprop debug.bootanimation.path 2>/dev/null)" ]; then
-  echo "调试属性通道：已启用（不依赖 metamodule）"
+N=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)
+if [ "$N" -gt 0 ] 2>/dev/null; then
+  echo "✔ 早期 bind 已覆盖 $N 个真实路径 —— 下次开机应显示自研动画"
 else
-  echo "调试属性通道：未设置 → 执行 service.sh 或完整重启一次"
+  echo "✘ 早期 bind 未生效：post-fs-data 未执行（安全模式 / late-load）或探测不到路径"
+  echo "  处理：WebUI 点「重新探测并绑定」，或完整重启一次；不要靠 service.sh 时机"
+fi
+if [ -f "$CFG/paths.state" ] && [ "$(wc -l < "$CFG/paths.state")" -gt 1 ] 2>/dev/null; then
+  echo "提示：本机有多个候选路径，AOSP 按 /apex > /product > /oem > /system 顺序取第一个"
+  echo "      只改 system/media 会被前面的抢先 —— 这正是「还是原来的动画」的常见原因"
 fi
 if [ -f "$MOD/system/media/bootanimation.zip" ]; then
-  echo "systemless 覆盖：已就位（KSU 3.x 需 metamodule 才挂载）"
+  echo "systemless 覆盖：已就位（装了 Hybrid Mount 时也会走这条）"
 else
   echo "systemless 覆盖：缺失 → 在 WebUI 点一次「设为开机动画」"
 fi

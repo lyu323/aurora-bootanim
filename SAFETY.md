@@ -50,6 +50,12 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   调用 `bin/bootanim.sh status`），不写系统分区；WebUI 的「一键诊断」与终端共用同一脚本
 - v1.4.1 的 WebUI 执行动作下拉把 `ACTION=` 写入 `action.conf`，取值来自页面内固定选项，
   由 `action.sh` 白名单分支消费；预览时长只影响 `bin/preview.sh` 的秒数参数
+- v1.5.0 新增 `post-fs-data.sh` + `bin/mount.sh`：开机动画前探测真实路径后用
+  **`mount -o bind`**（只读 bind 到已存在的文件，不是 `remount rw`）覆盖动画包；
+  不改分区内容、不改 SELinux 标签（源文件位于模块 `system/` 下，安装器已设
+  `u:object_r:system_file:s0`）、不联网、不装二进制、不 sleep 不循环。
+  挂载只在内存中，重启自动消失；`uninstall.sh` / `revert` / WebUI 主动 `umount` 回滚。
+  `service.sh` 已移除对 AOSP 不存在的 `debug.bootanimation.path` 属性的依赖。
 - 门禁禁止 `setenforce` / `resetprop` / `mount -o rw,remount` / `dd if=` / `insmod` /
   `splash.img` / `curl` / `wget` / `http(s)://` 等模式（**剥离 shell 注释后**检查，避免文档措辞误判）
 
@@ -68,8 +74,9 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - `ctl.restart zygote` 会软重启框架（正在用的 App 会重载），属于用户主动触发的预期行为。
 - **卡开机风险客观存在**：分辨率/压缩方式/厂商校验任一不满足都可能不显示甚至卡 logo。
   已按社区规范逐项规避并给出安全模式恢复说明，但**未在真机验证**。
-- KSU 3.x 需 metamodule 才挂 `system/`；本版改用官方允许的脚本 + 调试属性兜底，
-  不依赖挂载，但 vivo/OriginOS 等仍可能因系统校验还原替换。
+- KSU 3.x 需 metamodule 才挂 `system/`；本版改用 `post-fs-data` 阶段的 systemless bind，
+  不依赖挂载，但 vivo/OriginOS 等仍可能因系统校验或私有 bootanimation 实现而无效。
+- 安全模式 / late-load 下 `post-fs-data.sh` 不会执行，bind 不生效，诊断会明确提示。
 - 第一屏厂商 logo / splash 分区不在替换范围，属系统硬边界。
 - OTA 前必须卸载模块。SHA-256 只证明文件与本仓库 CI 构建一致，不等于安全审计结论。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；

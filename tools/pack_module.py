@@ -31,11 +31,13 @@ SOURCES = [
     'uninstall.sh',
     'action.sh',
     'service.sh',
+    'post-fs-data.sh',
     'boot-completed.sh',
     'bin/bootanim.sh',
     'bin/preview.sh',
     'bin/softboot.sh',
     'bin/diag.sh',
+    'bin/mount.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
@@ -154,6 +156,12 @@ def selfcheck(path, magisk=False):
     for need in ['action.sh', 'service.sh', 'bin/softboot.sh', 'webroot/index.html']:
         assert need in names, '缺少模块能力文件: ' + need
     assert 'bin/diag.sh' in names, '缺少一键诊断脚本'
+    for need in ['post-fs-data.sh', 'bin/mount.sh']:
+        assert need in names, '缺少早期 bind 通道文件: ' + need
+    ms = z.read('bin/mount.sh').decode('utf-8','ignore')
+    assert 'mount -o bind' in ms and 'strings /system/bin/bootanimation' in ms, 'mount.sh 未实现真实路径探测+bind'
+    assert 'debug.bootanimation.path' not in z.read('service.sh').decode('utf-8','ignore'), 'service.sh 仍依赖不存在的调试属性'
+    assert 'service.bootanim.exit 0' in z.read('bin/preview.sh').decode('utf-8','ignore'), '预览未清退出标志'
     assert 'action-now' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少执行动作自定义'
     assert 'updateJson=' in prop, 'module.prop 缺少 updateJson 更新检查入口'
     assert 'ksu.exec' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 未接入 ksu.exec'

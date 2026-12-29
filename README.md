@@ -9,10 +9,10 @@
 
 | 文件 | 能不能刷 |
 |---|---|
-| **`FLASH-THIS-AuroraBootAnim-v1.4.1.zip`** | ✅ **唯一可刷**，且**不要解压** |
+| **`FLASH-THIS-AuroraBootAnim-v1.5.0.zip`** | ✅ **唯一可刷**，且**不要解压** |
 | `NOT-A-MODULE-*-bundle.zip` | ❌ 取文件用的全集包 |
 | `NOT-A-MODULE-bootanimation-*.zip` | ❌ 动画素材，不是模块 |
-| `AuroraBootAnim-v1.4.1-preview.mp4` / `.apk` | ❌ 视频与预览器 |
+| `AuroraBootAnim-v1.5.0-preview.mp4` / `.apk` | ❌ 视频与预览器 |
 | 解压后得到的文件夹 | ❌ KSU 不支持文件夹 |
 
 在管理器里点 ⊕ → 从本地安装 → **直接选 `FLASH-THIS-...zip` 这个文件**，重启生效。
@@ -39,18 +39,18 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
 
 | 文件 | 说明 |
 |---|---|
-| `AuroraBootAnim-v1.4.1-preview.mp4` | 预览视频：H.264 / 360×800 / 30fps / 13.3s，四套连播带转场，无声 |
-| `FLASH-THIS-AuroraBootAnim-v1.4.1.zip` | 唯一刷入包（KSU/APatch 规范） |
-| `AuroraBootAnim-v1.4.1-preview.apk` | 手机上实时预览 + 临时 root 即时预览控制，零权限零联网 |
+| `AuroraBootAnim-v1.5.0-preview.mp4` | 预览视频：H.264 / 360×800 / 30fps / 13.3s，四套连播带转场，无声 |
+| `FLASH-THIS-AuroraBootAnim-v1.5.0.zip` | 唯一刷入包（KSU/APatch 规范） |
+| `AuroraBootAnim-v1.5.0-preview.apk` | 手机上实时预览 + 临时 root 即时预览控制，零权限零联网 |
 | `NOT-A-MODULE-*-bundle.zip` | 其余文件合集（4 套动画包、脚本、说明；≤100MB 可进 raw 备用通道） |
-| `MAGISK-ONLY-AuroraBootAnim-v1.4.1.zip` | Magisk / APatch 专用兼容包，单独发；KSU 管理器**不要刷它** |
+| `MAGISK-ONLY-AuroraBootAnim-v1.5.0.zip` | Magisk / APatch 专用兼容包，单独发；KSU 管理器**不要刷它** |
 | `aurora-preview.sh` | 独立临时 root 脚本，不刷模块也能软重启后播放 |
 | `verify_module.sh` | 刷入前官方规范自检 |
 | `update.json` | 管理器「更新」按钮的检查入口（`module.prop` 的 `updateJson` 指向它） |
 
 模块内置 `actionIcon=icons/action.png` / `webuiIcon=icons/webui.png` 两个纯代码生成的按钮图标。
 
-## 动画规格（v1.4.1 炫酷重做）
+## 动画规格（v1.5.0 炫酷重做）
 
 - `360 800 30`，`p 1 0 part0` 进场 36 帧 + `p 0 0 part1` **无缝循环 60 帧** = 96 帧 / 套
 - 相位只用 2π 整数倍周期函数 ⇒ 循环首尾严格连续；进场 easeOutCubic + 能量汇聚 + 光爆
@@ -59,7 +59,7 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
   36 刻度环、扫描进度弧、四角角标、底部进度条与刻度
 - 母题：`aurora` 双螺旋能量流 / 六边晶核；`abyss` 心跳破碎环 / 血月裂隙 / 心电波形；
   `minimal` 24 道射线星爆 / 同心环 / 扫描光带；`nebula` 三条对数螺旋臂 / 涡旋吸积环 / 46 星团闪烁
-- v1.4.1 提亮：底色抬升、暗角收浅、中心辉光加强、模糊半径 1.15→0.95
+- v1.5.0 提亮：底色抬升、暗角收浅、中心辉光加强、模糊半径 1.15→0.95
 - PNG 为 **RGB 24 位**、帧名 `00000.png` 连续、尺寸与 desc.txt 一致
 - zip 全部 **ZIP_STORED**、desc.txt 为 LF、FPS 30（社区上限）；单套 11~12.5MB
 
@@ -73,24 +73,24 @@ LF、Java properties 语法）、`id` 匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`、
 | `<> 打开`（WebUI） | 四套动画卡片任选：**设为开机动画 / 立即预览 / 软重启并播放**；下拉自定义「▶执行」动作（15 种）、立即执行一次、预览时长 3/5/8/12 秒、守护三档、刷新状态、校验、还原、一键诊断。用官方 `ksu.exec` 调本模块脚本，纯本地无联网 |
 | `▶ 执行`（action.sh） | 默认轮换到下一套并预览 5 秒（aurora→abyss→minimal→nebula→aurora）。WebUI 下拉或 `/data/adb/aurora_bootanim/action.conf` 的 `ACTION=` 可固定动作：`cycle` / `apply:abyss` / `preview:nebula:8` / `softboot:nebula` / `status` / `diag` |
 | `更新`（updateJson） | `update.json` 给出 versionCode 与唯一可刷包直链，管理器自动比对并显示更新 |
-| `service.sh` | 开机阶段设置 `debug.bootanimation.path` 作兜底；双信号（zygote pid 变化 / 服务状态恢复）监听软重启并自动播一次（每 3 秒一次 `getprop`，25s 冷却防重复） |
+| **`post-fs-data.sh` + `bin/mount.sh`** | **真正让动画生效的通道**：开机动画前探测 `strings /system/bin/bootanimation` 里的真实候选路径，用 `mount -o bind` 覆盖到已存在的文件（不依赖 metamodule、不改分区、重启自动消失） |
+| `service.sh` | 安全模式/晚加载时补挂 + 双信号软重启守护（每 3 秒一次 `getprop`，25s 冷却防重复） |
 | `boot-completed.sh` | 官方标准开机完成钩子：补一次属性对齐并写 `boot.state` |
-| WebUI「一键诊断」 | 走 `bin/diag.sh`，一次列全挂载、调试属性、zygote、pid、metamodule、守护心跳、开机完成钩子与判定结论；终端也能直接 `sh bin/diag.sh` |
+| WebUI「一键诊断」 | 走 `bin/diag.sh`，一次列全真实路径、bind 状态、早期阶段、zygote、pid、metamodule、守护心跳与判定结论；终端也能直接 `sh bin/diag.sh` |
+| WebUI「真实路径与绑定通道」 | 重新探测路径 / 重新探测并绑定 / 解除绑定；`action.sh` 也支持 `bind` / `unbind` / `probe` |
 
-## 软重启还是原厂动画：真因与修复
+## 「刷了还是原来的动画」：真因与修复（v1.5.0 重点）
 
-**第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了**；
-本模块只换第二屏 `bootanimation`。之前"还是原来的动画"是两条原因叠加：
+**第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了**；本模块只换第二屏 `bootanimation.zip`。之前完全没效果，是三条叠加：
 
-1. KSU 3.x 的 `system/` 挂载依赖 metamodule，没装或 `/system/media` 是软链时
-   systemless 覆盖不生效 → 本版 `service.sh` 用官方允许的脚本通道设置
-   `debug.bootanimation.path` 指向模块内预设，**不依赖挂载也能生效**。
-2. 软重启（`ctl.restart zygote`）不重走开机流程，`bootanim` 服务不会自动拉起 →
-   守护用双信号（zygote pid 变化 / `init.svc.zygote` 恢复）检测后手动 `ctl.start bootanim` 播一次（25s 冷却防重复）；
-   也可在 WebUI 点「软重启并播放」或执行 `bin/softboot.sh`（一次性后台任务）。
+1. **`debug.bootanimation.path` 在 AOSP 不存在**。BootAnimation.cpp 用编译进去的固定数组按优先级找 zip：`/apex/com.android.bootanimation/etc/` → `/product/media/` → `/oem/media/` → `/system/media/`；`bootanimation_main.cpp` 只读 `debug.sf.nobootanimation`。之前把「调试属性兜底」当主通道，等于什么都没改，只覆盖 `system/media` 还会被 `/product/media` 抢先。
+2. **时机太晚**。bootanim 由 SurfaceFlinger 在 init 早期（Zygote 之前）用 `ctl.start=bootanim` 拉起，而 `service.sh` 是 late_start、与开机并行非阻塞；KernelSU 官方「救砖」文档明确 `on_post_fs_data` 才发生在**开机动画前**。
+3. **KSU 3.x 的 `system/` 挂载依赖 metamodule**，没装就完全不挂；且部分机型 `/system/media` 是 `/product/media` 的软链，只有 Hybrid Mount 能跟随。
 
-AOSP 标准调试通道 `debug.bootanimation.path` + `ctl.start bootanim` +
-`service.bootanim.exit` 只需**一次性临时 root**，不刷模块、不改系统分区、不硬重启。
+**现在的修复**：`post-fs-data.sh` 在开机动画前先 `strings /system/bin/bootanimation` 探测这台机器真实会读的路径，备份原厂后把当前预设用 **`mount -o bind`** 覆盖到所有已存在的候选文件。systemless、不 remount rw、不写分区、不改 SELinux，重启自动消失，卸载/还原 umount 回滚——**不依赖 metamodule**。附带的确凿 bug 也修了：手动 `ctl.start bootanim` 前必须 `setprop service.bootanim.exit 0`（AOSP 官方调试顺序），旧版先置 1 导致动画起来立刻退出，即时预览与软重启播放同样没效果。
+
+即时预览走同一条 bind 通道 + `service.bootanim.exit 0` → `ctl.start bootanim` → 播完 umount；
+只需**一次性临时 root**，不刷模块、不改系统分区、不硬重启。
 
 ```sh
 sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
@@ -104,7 +104,7 @@ sh /data/adb/modules/aurora_bootanim/bin/softboot.sh nebula      # 软重启并�
 另有 `status` / `verify` / `revert` / `preview`。配置在
 `/data/adb/aurora_bootanim/bootanim.conf`，原动画备份在 `.../backup/`。
 
-## v1.4.1 完善点
+## v1.5.0 完善点
 
 - **修了备用通道同步失败**：全集包原来 117MB，超过 GitHub 仓库单文件 100MB 上限，push 被拒。
   现在 Magisk 兼容包独立成 `MAGISK-ONLY-*.zip`，全集包降到 ~54MB；同步工作流另加

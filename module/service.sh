@@ -2,9 +2,8 @@
 # 极光开机动画 · 开机阶段兜底 + 软重启守护（KernelSU late_start service）
 #
 # 为什么需要它：
-#  1) KSU 3.x 的 system/ 挂载依赖 metamodule；没装 metamodule 或 /system/media 是软链时，
-#     systemless 覆盖不生效，开机仍是原厂动画。KSU 官方明确「模块脚本无需 metamodule 即可工作」，
-#     所以这里改用 AOSP 调试属性 debug.bootanimation.path 指向模块内预设 zip，开机即生效。
+#  0) 真正让开机动画生效的是 post-fs-data.sh：在「开机动画前」探测真实路径并 bind 覆盖。
+#     本脚本只负责开机后的兜底补挂（安全模式/晚加载时）与软重启守护。
 #  2) 软重启（ctl.restart zygote）不重走开机流程，bootanim 服务不会被自动拉起；
 #     守护用「双信号」判定：zygote pid 变化 或 init.svc.zygote 从非 running 恢复为 running，
 #     命中后手动 setprop ctl.start bootanim 播放一次自研动画（带 25s 冷却，避免重复播）。
@@ -28,8 +27,9 @@ case "$P" in aurora|abyss|minimal|nebula) ;; *) P=aurora ;; esac
 ZIP="$MOD/presets/bootanimation-$P.zip"
 [ -f "$ZIP" ] || exit 0
 
-# 开机兜底：即使 systemless 没挂上，BootAnimation 也从这里读自定义包
-setprop debug.bootanimation.path "$ZIP" 2>/dev/null
+# 兜底：若早期阶段没跑（安全模式 / late-load），这里补一次探测+bind，
+# 对下一次软重启 / 即时预览生效；本次开机动画已来不及，诊断里会说明。
+[ -f "$CFG/bind.count" ] || sh "$MOD/bin/mount.sh" bind 2>/dev/null
 
 G=$(getconf SOFTBOOT_GUARD)
 case "$G" in 1|2) ;; *) G=1 ;; esac
@@ -55,8 +55,8 @@ while :; do
   [ "$cur_svc" = "running" ] && [ -n "$last_svc" ] && [ "$last_svc" != "running" ] && hit=1
   if [ "$hit" = "1" ] && [ "$cooldown" = "0" ]; then
     sleep 2
-    setprop debug.bootanimation.path "$ZIP" 2>/dev/null
-    setprop ctl.start bootanim 2>/dev/null
+    # 走 preview.sh 的已验证通道：bind 真实路径 + exit=0 + ctl.start
+    sh "$MOD/bin/preview.sh" "$P" 6 >/dev/null 2>&1
     cooldown=9
     echo "softboot played preset=$P $(date '+%m-%d %H:%M:%S')" > "$CFG/guard.state" 2>/dev/null
   fi

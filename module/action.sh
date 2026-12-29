@@ -10,6 +10,8 @@
 #         softboot:xxx  软重启并显示动画
 #         status    只看状态
 #         diag      一键诊断（同 WebUI）
+#         bind      重新探测并 bind 真实路径
+#         unbind    解除 bind（还原原厂）
 #       WebUI 里可以直接点按钮写这个配置，也可以直接执行对应命令。
 #
 # 安全边界：预设白名单、路径固定、只写模块自身配置与调试属性；
@@ -31,7 +33,7 @@ ACT=$(grep -E '^ACTION=' "$ACONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d
 CMD=${ACT%%:*}; ARG=${ACT#*:}; [ "$ARG" = "$ACT" ] && ARG=''
 
 echo "=========================================="
-echo " 极光开机动画 AuroraBootAnim v1.4.1"
+echo " 极光开机动画 AuroraBootAnim v1.5.0"
 echo " 执行动作：$ACT"
 echo "=========================================="
 case "$CMD" in
@@ -57,9 +59,13 @@ case "$CMD" in
     sh "$MOD/bin/softboot.sh" "$P" ;;
   diag)
     sh "$MOD/bin/diag.sh" ;;
+  bind)
+    sh "$MOD/bin/mount.sh" probe; sh "$MOD/bin/mount.sh" remount; sh "$MOD/bin/mount.sh" status ;;
+  unbind)
+    sh "$MOD/bin/mount.sh" unbind; echo "已解除，重启或再执行 ▶执行=bind 可恢复" ;;
   status)
     sh "$B" status; sh "$MOD/bin/preview.sh" --status ;;
   *)
-    echo "未知动作：$ACT（cycle / apply:xxx / preview:xxx / softboot:xxx / status / diag）" ;;
+    echo "未知动作：$ACT（cycle / apply:xxx / preview:xxx / softboot:xxx / status / diag / bind / unbind）" ;;
 esac
 echo "------------------------------------------"

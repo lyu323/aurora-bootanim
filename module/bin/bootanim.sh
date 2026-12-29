@@ -41,12 +41,15 @@ apply() {
   chmod 0644 "$DEST" 2>/dev/null
   grep -q '^PRESET=' "$CONF" 2>/dev/null && \
     sed -i "s/^PRESET=.*/PRESET=$P/" "$CONF" 2>/dev/null || echo "PRESET=$P" >> "$CONF" 2>/dev/null
-  log "apply $P"
+  # 源 inode 变了，重挂一次让当前 bind 也指向新预设（下次开机由 post-fs-data 自动处理）
+  sh "$MOD/bin/mount.sh" remount >/dev/null 2>&1
+  log "apply $P (remount)"
   echo "已切换到 $P ($(wc -c < "$DEST") bytes)"
-  echo "重启设备后生效；只替换第二屏开机动画，不动第一屏 splash。"
+  echo "下次开机由 post-fs-data 早期 bind 生效；只替换第二屏开机动画，不动第一屏 splash。"
 }
 
 revert() {
+  sh "$MOD/bin/mount.sh" unbind >/dev/null 2>&1
   if [ -f "$BACKUP/bootanimation.zip" ]; then
     cp -f "$BACKUP/bootanimation.zip" "$DEST" 2>/dev/null
     chmod 0644 "$DEST" 2>/dev/null
@@ -68,6 +71,9 @@ status() {
   for p in aurora abyss minimal nebula; do
     f=$(preset_zip "$p"); [ -f "$f" ] && echo "  $p $(wc -c < "$f") bytes" || echo "  $p 缺失"
   done
+  echo "bind_state=$(cat "$CFG/bind.count" 2>/dev/null || echo 0) 个路径已覆盖"
+  echo "detected_paths=$([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.state" || echo 未探测)"
+  echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
   [ -f "$LOG" ] && tail -n 8 "$LOG"
 }
 
@@ -77,6 +83,10 @@ case "$1" in
   status) status ;;
   list) echo "aurora abyss minimal nebula" ;;
   verify) for p in aurora abyss minimal nebula; do verify "$(preset_zip "$p")"; done ;;
+  bind) sh "$MOD/bin/mount.sh" remount ;;
+  unbind) sh "$MOD/bin/mount.sh" unbind ;;
+  probe) sh "$MOD/bin/mount.sh" probe ;;
+  mount) sh "$MOD/bin/mount.sh" status ;;
   preview) shift; sh "$MOD/bin/preview.sh" "$@" ;;
-  *) echo "usage: bootanim.sh apply [aurora|abyss|minimal|nebula] | revert | status | list | verify | preview <preset|zip> [secs]" ;;
+  *) echo "usage: bootanim.sh apply [preset] | revert | status | list | verify | bind | unbind | probe | mount | preview <preset|zip> [secs]" ;;
 esac
