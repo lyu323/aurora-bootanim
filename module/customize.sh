@@ -19,8 +19,8 @@ else
 fi
 chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/bin/preview.sh" "$MODPATH/uninstall.sh" 2>/dev/null
 
-ui_print " 极光开机动画 AuroraBootAnim v1.1.0"
-ui_print " - 540x1200 / 30fps，96 帧/套，ZIP 为存储模式"
+ui_print " 极光开机动画 AuroraBootAnim v1.1.1"
+ui_print " - 360x800 / 30fps，96 帧/套，ZIP 为存储模式"
 ui_print " - systemless 覆盖 system/media/bootanimation.zip"
 ui_print " - 原动画已备份至 /data/adb/aurora_bootanim/backup/"
 ui_print " - 切换：sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss"

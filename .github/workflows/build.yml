@@ -59,12 +59,12 @@ jobs:
         run: |
           set -e
           BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --verbose --print-certs out/AuroraBootAnim-v1.1.0-preview.apk | grep -E 'Verifies|Verified using v3 '
-          "$BT/aapt2" dump badging out/AuroraBootAnim-v1.1.0-preview.apk | head -3
+          "$BT/apksigner" verify --verbose --print-certs out/AuroraBootAnim-v1.1.1-preview.apk | grep -E 'Verifies|Verified using v3 '
+          "$BT/aapt2" dump badging out/AuroraBootAnim-v1.1.1-preview.apk | head -3
           (cd out && sha256sum -c SHA256SUMS.txt)
           unzip -l out/bootanimation-aurora.zip | tail -3
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 \
-            out/AuroraBootAnim-v1.1.0-preview.mp4
+            out/AuroraBootAnim-v1.1.1-preview.mp4
           sh -n out/aurora-preview.sh
 
       - name: Publish release
@@ -72,13 +72,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=v1.1.0
+          TAG=v1.1.1
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "极光开机动画 v1.1.0" --notes-file RELEASE_NOTES.md
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "极光开机动画 v1.1.1" --notes-file RELEASE_NOTES.md
           gh release upload "$TAG" \
-            out/AuroraBootAnim-v1.1.0-preview.apk \
-            out/AuroraBootAnim-v1.1.0-module.zip \
-            out/AuroraBootAnim-v1.1.0-preview.mp4 \
+            out/AuroraBootAnim-v1.1.1-preview.apk \
+            out/AuroraBootAnim-v1.1.1-module.zip \
+            out/AuroraBootAnim-v1.1.1-module-magisk.zip \
+            out/AuroraBootAnim-v1.1.1-preview.mp4 \
             out/aurora-preview.sh \
             out/bootanimation-aurora.zip out/bootanimation-abyss.zip out/bootanimation-minimal.zip \
             out/SHA256SUMS.txt --clobber

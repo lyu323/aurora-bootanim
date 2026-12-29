@@ -57,7 +57,7 @@ def read_frames(z, part):
 def build(outdir, outmp4):
     seq = []
     # 片头
-    head = title_card('AURORA  BOOTANIM', '极光开机动画 v1.1.0 · 三套预设预览', (127, 240, 198))
+    head = title_card('AURORA  BOOTANIM', '极光开机动画 v1.1.1 · 三套预设预览', (127, 240, 198))
     seq += [head] * 18
     last = head
 
@@ -94,5 +94,5 @@ def build(outdir, outmp4):
 
 if __name__ == '__main__':
     outdir = sys.argv[1] if len(sys.argv) > 1 else 'out'
-    ver = sys.argv[2] if len(sys.argv) > 2 else 'v1.1.0'
+    ver = sys.argv[2] if len(sys.argv) > 2 else 'v1.1.1'
     build(outdir, os.path.join(outdir, 'AuroraBootAnim-%s-preview.mp4' % ver))

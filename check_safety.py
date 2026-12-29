@@ -71,8 +71,23 @@ m = zipfile.ZipFile(mod)
 bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
-             'config/bootanim.conf', 'webroot/index.html']:
+             'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip']:
     bad(need not in mn, '模块缺少 ' + need)
+# ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
+bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
+bad(any(n.startswith('META-INF/') for n in mn), 'KSU 标准包不应含 META-INF/update-binary')
+bad(os.path.getsize(mod) > 100 * 1024 * 1024, '模块包超过 100 MiB 上限')
+bad(len(mn) > 20000, '模块条目超过 20000')
+prop = m.read('module.prop').decode('utf-8')
+bad(b'\r' in m.read('module.prop'), 'module.prop 必须为 LF')
+bad(not re.search(r'^versionCode=[0-9]+$', prop, re.M), 'versionCode 必须为十进制整数')
+bad(not re.search(r'^id=[a-zA-Z][a-zA-Z0-9._-]+$', prop, re.M), '模块 id 不合规')
+for k in ['id', 'name', 'version', 'versionCode', 'author', 'description']:
+    bad(len(re.findall(r'^' + k + r'=', prop, re.M)) != 1, 'module.prop 字段 ' + k + ' 缺失或重复')
+for n in mn:
+    bad(n.startswith('/') or '..' in n or '\\' in n, '条目路径不合规: ' + n)
+    mm = m.getinfo(n).external_attr >> 16
+    bad((mm >> 12) not in (0o10, 0o4), '条目疑似符号链接/特殊文件: %s mode=%s' % (n, oct(mm)))
 texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml',
                                      '/update-binary', '/updater-script'))]
 allowed_bin = ('presets/', 'system/media/')
@@ -98,5 +113,5 @@ bad('ctl.start bootanim' not in blob, '模块缺少 ctl.start bootanim 即时预
 bad('debug.bootanimation.path' not in blob, '模块缺少 debug.bootanimation.path 调试通道')
 bad('ctl.restart zygote' not in blob, '模块缺少软重启支持')
 bad(b'ctl.start bootanim' not in dex, 'APK dex 缺少即时预览能力')
-print('模块: 纯文本脚本 + 3 套预设资源，无危险模式')
+print('模块: KSU 官方规范（根目录 module.prop / 无 META-INF / 无符号链接 / 全 STORED）+ 3 套预设')
 print('全部检查通过')

@@ -22,14 +22,14 @@ import zipfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W, H = 540, 1200
+W, H = 360, 800
 FPS = 30
 N_IN = 36      # part0 进场，1.2s
 N_LOOP = 60    # part1 无缝循环，2.0s
 
 # PIL 内嵌字体，保证跨环境可复现
-FONT = ImageFont.load_default(size=30)
-FONT_SM = ImageFont.load_default(size=18)
+FONT = ImageFont.load_default(size=24)
+FONT_SM = ImageFont.load_default(size=14)
 
 TAU = 2.0 * math.pi
 
@@ -74,7 +74,7 @@ def base(theme, ph):
         a += (g * amp * (0.75 + 0.25 * np.sin(p)))[:, :, None] * tint[None, None, :]
 
     # 斜向能量带
-    band = np.sin(yy * 9.0 + p + xx * 3.0) * 3.2
+    band = np.sin(yy * 7.0 + p + xx * 2.4) * 2.2
     a += band[:, :, None]
 
     # 暗角
@@ -96,7 +96,7 @@ def glow_layer(theme, ph, alpha):
 
     # ---- 通用：透视网格地平线 ----
     horizon = h * 0.79
-    grid_col = {'aurora': (40, 110, 130), 'abyss': (95, 35, 55), 'minimal': (45, 85, 95)}[theme]
+    grid_col = {'aurora': (16, 44, 54), 'abyss': (40, 15, 24), 'minimal': (18, 36, 42)}[theme]
     for i in range(1, 7):
         y = horizon + (h - horizon) * (i / 7.0) ** 1.7
         d.line([(0, y), (w, y)], fill=grid_col, width=1)
@@ -112,7 +112,7 @@ def glow_layer(theme, ph, alpha):
                 u = x / w
                 y = (cy - 46 + k * 13
                      + math.sin(u * 4.6 + p + k * 0.85) * (20 - k * 2)
-                     + math.sin(u * 9.2 - p * 2 + k) * 6)
+                     + math.sin(u * 9.2 - p * 2 + k) * 4)
                 pts.append((x, y))
             for width, bright in [(7, 0.16), (4, 0.30), (2, 0.95)]:
                 c = rgb(tuple(int(v * bright * (0.55 + 0.45 * alpha)) for v in col))
@@ -208,7 +208,7 @@ def label(theme, alpha):
     """逐字符字距 + 淡入的标题层（黑底，屏幕混合叠加）。"""
     txt = {'aurora': 'A U R O R A', 'abyss': 'K S U Y U', 'minimal': 'AURORA BOOT'}[theme]
     col = {'aurora': (160, 240, 220), 'abyss': (205, 115, 130), 'minimal': (150, 210, 195)}[theme]
-    layer = Image.new('RGB', (W, 170), (0, 0, 0))
+    layer = Image.new('RGB', (W, 120), (0, 0, 0))
     d = ImageDraw.Draw(layer)
     a = max(0.12, alpha)
     c = tuple(int(v * a) for v in col)
@@ -218,16 +218,16 @@ def label(theme, alpha):
     x = (W - total) / 2
     for ch, cw in zip(txt, widths):
         if ch != ' ':
-            d.text((x, 24), ch, font=FONT, fill=c)
+            d.text((x, 16), ch, font=FONT, fill=c)
         x += cw + 6
     sub = {'aurora': 'BOOT  ANIMATION  /  30 FPS',
            'abyss': 'BOOT  ANIMATION  /  30 FPS',
            'minimal': 'BOOT  ANIMATION  /  30 FPS'}[theme]
     sw = d.textlength(sub, font=FONT_SM)
-    d.text(((W - sw) / 2, 78), sub, font=FONT_SM,
+    d.text(((W - sw) / 2, 62), sub, font=FONT_SM,
            fill=tuple(int(v * a * 0.55) for v in col))
     # 细分隔线
-    d.line([(W * 0.32, 112), (W * 0.68, 112)], fill=tuple(int(v * a * 0.5) for v in col), width=1)
+    d.line([(W * 0.32, 92), (W * 0.68, 92)], fill=tuple(int(v * a * 0.5) for v in col), width=1)
     return layer
 
 
@@ -243,8 +243,12 @@ def frame(theme, idx, total, loop):
     # 屏幕混合，避免叠加过曝
     a = 255 - (255 - a) * (255 - b) / 255.0
     lb = np.asarray(label(theme, alpha), dtype=np.float32)
-    y0 = H - 180
-    a[y0:y0 + 170, :, :] = 255 - (255 - a[y0:y0 + 170, :, :]) * (255 - lb) / 255.0
+    y0 = H - 130
+    # 文字区上方渐入暗化带：压住透视网格与能量带，让标题干净可读
+    ramp = np.linspace(1.0, 0.34, 46, dtype=np.float32)[:, None, None]
+    a[y0 - 46:y0, :, :] *= ramp
+    a[y0:y0 + 120, :, :] *= 0.34
+    a[y0:y0 + 120, :, :] = 255 - (255 - a[y0:y0 + 120, :, :]) * (255 - lb) / 255.0
     return Image.fromarray(clamp8(a), 'RGB')
 
 

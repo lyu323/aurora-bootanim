@@ -9,26 +9,35 @@
 
 | 文件 | 说明 |
 |---|---|
-| `AuroraBootAnim-v1.1.0-preview.mp4` | **预览视频**：H.264 / 360×800 / 30fps / 13.3s，三套动画连播带转场，无声 |
-| `AuroraBootAnim-v1.1.0-preview.apk` | 手机上实时预览三套动画 + 临时 root 即时预览控制，零权限零联网 |
-| `AuroraBootAnim-v1.1.0-module.zip` | 刷入模块，含 3 套预设、切换/还原/即时预览脚本、WebUI |
+| `AuroraBootAnim-v1.1.1-preview.mp4` | **预览视频**：H.264 / 360×800 / 30fps / 13.3s，三套动画连播带转场，无声 |
+| `AuroraBootAnim-v1.1.1-preview.apk` | 手机上实时预览三套动画 + 临时 root 即时预览控制，零权限零联网 |
+| `AuroraBootAnim-v1.1.1-module.zip` | **KSU 标准包（推荐）**：刷入模块，含 3 套预设、切换/还原/即时预览脚本、WebUI |
+| `AuroraBootAnim-v1.1.1-module-magisk.zip` | Magisk 系兼容包（同上 + 两个纯文本 META-INF 安装器条目） |
 | `bootanimation-{aurora,abyss,minimal}.zip` | 三套独立动画包 |
 | `aurora-preview.sh` | **独立临时 root 脚本**，不刷模块也能软重启后播放 |
 
-## 动画规格（v1.1.0 炫酷/流畅升级）
+## 刷写失败修复（v1.1.1）
 
-- `540 1200 30`，`p 1 0 part0` 进场 36 帧 + `p 0 0 part1` **无缝循环 60 帧** = 96 帧 / 套
+上一版刷入报 `Error: specified file not found in archive`。ksud 用
+`zip_extract_file_to_memory(zip, "module.prop")` 按精确名取根目录 `module.prop`，
+而旧包带了自制 `META-INF/update-binary`、二次追加 zip + 符号链接导致条目权限异常。
+现在按 KSU 官方规范重做：**根目录 module.prop、无 META-INF、无符号链接、一次性 zipfile 写入、
+预置 system/media/bootanimation.zip**，并由 `check_safety.py` 模拟 ksud 预检逐项断言。
+
+## 动画规格（v1.1.1 炫酷/流畅升级）
+
+- `360 800 30`，`p 1 0 part0` 进场 36 帧 + `p 0 0 part1` **无缝循环 60 帧** = 96 帧 / 套
 - 相位只用 2π 整数倍周期函数 ⇒ part1 首尾**严格连续**，不跳帧；进场用 easeOutCubic 缓动
 - 多层高斯辉光、4 条多频极光丝带、粒子椭圆轨道、旋转晶核、脉动光环、
   透视网格地平线、逐字符字距淡入、扫描线 / 心跳波形
-- PNG 为 **RGB 24 位**、尺寸与 desc.txt 一致、帧名 `00000.png` 连续编号
+- PNG 为 **RGB 24 位**、尺寸与 desc.txt 一致、帧名 `00000.png` 连续编号；分辨率取 360×800（与 1080×2400 同为 9:20 等比），bootanimation 会居中显示不拉伸
 - zip 全部 **ZIP_STORED（存储模式）**、desc.txt 为 LF、FPS 30（社区上限）
-- 单套 14.4~21.2MB，低于社区建议的 60MB 上限
+- 单套 10.3~15.0MB（等比 9:20，体积较上一版减半），低于社区建议的 60MB 上限
 
 ## 临时 root / 软重启也能用（重点）
 
 软重启（`ctl.restart zygote`）**不会重走开机流程**，所以正常开机动画不会出现。
-v1.1.0 改用 AOSP 标准调试通道手动拉起 `bootanim`：
+v1.1.1 改用 AOSP 标准调试通道手动拉起 `bootanim`：
 
 ```
 setprop debug.bootanimation.path <zip>   # 指定动画包
@@ -55,7 +64,7 @@ sh aurora-preview.sh /sdcard/Download/bootanimation-aurora.zip 5
 
 ## 模块常规使用
 
-管理器刷入 `AuroraBootAnim-v1.1.0-module.zip` → 重启，默认 `aurora`。
+管理器刷入 `AuroraBootAnim-v1.1.1-module.zip` → 重启，默认 `aurora`。
 
 ```sh
 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss   # 切换（重启生效）

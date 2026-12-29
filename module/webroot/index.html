@@ -8,7 +8,7 @@ code{display:block;background:rgba(0,0,0,.30);border-radius:10px;padding:10px;fo
 .pill{display:inline-block;border:1px solid rgba(127,240,198,.4);border-radius:999px;padding:4px 10px;margin:2px;font-size:11px}
 .foot{font-size:11px;color:#9CB8C8;line-height:1.8}
 </style></head><body>
-<h1>极光开机动画 AuroraBootAnim</h1><div class="sub">3 套自制 540×1200 / 30fps · 96 帧 · systemless 覆盖 · 可回滚</div>
+<h1>极光开机动画 AuroraBootAnim</h1><div class="sub">3 套自制 360×800 / 30fps · 96 帧 · systemless 覆盖 · 可回滚</div>
 <div class="card"><div class="k">预设</div><div class="v">
 <span class="pill">aurora · 极光晶核</span><span class="pill">abyss · 深渊心跳</span><span class="pill">minimal · 极简环</span></div>
 <div class="k">切换（重启后生效）</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply aurora
@@ -17,7 +17,7 @@ sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply minimal</code>
 <div class="k">状态 / 校验 / 还原</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh status
 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh verify
 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh revert</code></div>
-<div class="card"><div class="k">临时 root / 软重启即时预览（v1.1.0）</div><div class="v">不刷模块、不改系统分区、不需要完整重启：一次性 shell 授权后用 AOSP 调试通道 <span class="pill">debug.bootanimation.path</span> + <span class="pill">ctl.start bootanim</span> 直接播放。软重启（zygote 重启）不走开机流程，这条通道同样有效。</div>
+<div class="card"><div class="k">临时 root / 软重启即时预览（v1.1.1）</div><div class="v">不刷模块、不改系统分区、不需要完整重启：一次性 shell 授权后用 AOSP 调试通道 <span class="pill">debug.bootanimation.path</span> + <span class="pill">ctl.start bootanim</span> 直接播放。软重启（zygote 重启）不走开机流程，这条通道同样有效。</div>
 <div class="k">播放 / 停止 / 软重启 / 状态</div><code>sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
 sh /data/adb/modules/aurora_bootanim/bin/preview.sh abyss 5
 sh /data/adb/modules/aurora_bootanim/bin/preview.sh --stop

@@ -3,9 +3,19 @@
 ## 动画帧
 
 - `tools/gen_frames.py` 纯确定性函数生成，输入只有主题名与帧序号，无网络、无外部素材、无随机种子；相位只用 2π 整数倍周期函数保证无缝循环
-- 输出 PNG 为 RGB 24 位、540×1200，desc.txt 为 LF、FPS=30，96 帧、帧编号 `00000.png` 连续
+- 输出 PNG 为 RGB 24 位、360×800，desc.txt 为 LF、FPS=30，96 帧、帧编号 `00000.png` 连续
 - bootanimation.zip 全 ZIP_STORED；`check_safety.py` 逐套校验：
   ZIP 完整、全存储模式、desc.txt 格式、分段目录存在、帧编号连续、首尾帧 RGB 与尺寸、≤60MB
+
+## 模块包格式（刷写失败修复）
+
+`tools/pack_module.py` 按 KernelSU 官方规范一次性写 zip：根目录 `module.prop`、
+无 `META-INF/`（KSU 不支持 Recovery 安装、自带 installer）、不二次追加、
+不使用符号链接，条目权限统一 0644/0755，全部 ZIP_STORED。
+`system/media/bootanimation.zip` 预置，安装即生效。
+门禁模拟 ksud 的 `zip_extract_file_to_memory("module.prop")` 与 KernelSU Modules
+的包检查（路径合规、无符号链接、压缩比、100MiB / 20000 条目、id/versionCode）。
+Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二进制。
 
 ## 模块
 

@@ -23,13 +23,27 @@
   `setprop debug.bootanimation.path /data/local/bootanimation.zip` 指定包、
   `ctl.start bootanim` 手动拉起、`setprop service.bootanim.exit 1` 停止；
   `bootanimation` 是 init 管理的 oneshot 服务，由 SurfaceFlinger 触发。
-  → 本项目 v1.1.0 把这条通道做成 `aurora-preview.sh` / 模块 `bin/preview.sh` /
+  → 本项目 v1.1.1 把这条通道做成 `aurora-preview.sh` / 模块 `bin/preview.sh` /
   预览 APK 卡片，用于「临时 root」与「软重启后也能看到动画」。
 - 软重启（`ctl.restart zygote`）只重启 Android 框架层、不重启内核、不重走开机流程，
   因此正常开机动画不会出现；手动 `ctl.start bootanim` 是唯一不依赖硬重启的合规方式。
   → 脚本的 `--softreboot` 在播放后执行 `ctl.restart zygote`，并明确说明模块与配置保持。
 - 该通道只写 `/data/local` 下临时 zip 与三个调试属性，不触碰 `/system`，
   也不需要 metamodule 挂载，正好绕开 KSU 3.x 的挂载依赖与厂商系统校验。
+
+## 刷写失败排查补充
+
+- KernelSU `userspace/ksud/src/module.rs`：
+  `_install_module` 用 `zip_extract_file_to_memory(&zip_path, &PathBuf::from("module.prop"), ...)`
+  读根目录 `module.prop`，`install_module` 失败时会 `println!("- Error: {e}")`；
+  Rust zip 的 `FileNotFound` 显示即 `specified file not found in archive`。
+- KernelSU 官方 issue #1621 的答复：「该模块不符合规范，缺少一些必要的描述文件以及脚本」。
+- KernelSU issue #2595 与社区复现：新版管理器对 zip 布局更严格，
+  把内层文件夹内容提取出来重新按根目录压缩即可安装，3.1.2 起放宽。
+- 官方模块开发指南与 KernelSU Modules 开发者文档：模块 zip 根目录必须有 `module.prop`，
+  `customize.sh` 可选且被内嵌 `update-binary` source；**KSU 模块不支持 Recovery 安装**，
+  包内不需要 `META-INF`；`id` 正则、`versionCode` 十进制、
+  ZIP ≤100MiB、条目 ≤20000、路径不含 `..`/反斜杠。
 
 ## 玩机社区
 

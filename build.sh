@@ -8,7 +8,7 @@ SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/data/workspace/v44/sdk}}
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
 AJ="$SDK/platforms/android-34/android.jar"
 [[ -x "$BT/aapt2" && -f "$AJ" ]] || { echo "缺少 build-tools / android-34"; exit 1; }
-VER=${APP_VERSION:-v1.1.0}
+VER=${APP_VERSION:-v1.1.1}
 OUT="$HERE/out"
 WORK=$(mktemp -d "${TMPDIR:-/dev/shm}/auroraboot.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
@@ -47,15 +47,9 @@ APK="$WORK/AuroraBootAnim-$VER-preview.apk"
   --out "$APK" "$WORK/aligned.apk"
 "$BT/apksigner" verify --verbose --print-certs "$APK" | grep -E 'Verifies|Verified using v3 |SHA-256 digest'
 
-echo "[3/6] 打包模块 zip"
-ZIP="$OUT/AuroraBootAnim-$VER-module.zip"  # 52MB，tmpfs 放不下，直接落工作区
-(cd "$WORK/module" && zip -q -r -X -0 "$ZIP" . -x '.*' -x '__MACOSX/*' -x 'presets/*')
-mkdir -p "$OUT/.pack/presets"
-for p in aurora abyss minimal; do
-  ln -sf "$OUT/bootanimation-$p.zip" "$OUT/.pack/presets/bootanimation-$p.zip"
-done
-(cd "$OUT/.pack" && zip -q -r -X -0 "$ZIP" presets)
-rm -rf "$OUT/.pack"
+echo "[3/6] 按 KernelSU 官方规范精确打包模块 zip"
+python3 "$HERE/tools/pack_module.py" "$OUT" "$VER"
+ZIP="$OUT/AuroraBootAnim-$VER-module.zip"
 
 echo "[4/6] 安全与格式门禁"
 python3 "$HERE/check_safety.py" "$APK" "$ZIP" "$BT" "$OUT" "$HERE"
@@ -67,7 +61,7 @@ cp "$HERE/tools/aurora-preview.sh" "$OUT/aurora-preview.sh"
 echo "[6/6] 落盘"
 cp "$APK" "$OUT/"
 (cd "$OUT" && sha256sum AuroraBootAnim-$VER-preview.apk AuroraBootAnim-$VER-module.zip \
-  AuroraBootAnim-$VER-preview.mp4 aurora-preview.sh \
+  AuroraBootAnim-$VER-module-magisk.zip AuroraBootAnim-$VER-preview.mp4 aurora-preview.sh \
   bootanimation-aurora.zip bootanimation-abyss.zip bootanimation-minimal.zip > SHA256SUMS.txt)
 ls -l "$OUT"/AuroraBootAnim-$VER-preview.apk "$OUT"/AuroraBootAnim-$VER-module.zip \
-  "$OUT"/AuroraBootAnim-$VER-preview.mp4 "$OUT"/bootanimation-*.zip
+  "$OUT"/AuroraBootAnim-$VER-module-magisk.zip "$OUT"/AuroraBootAnim-$VER-preview.mp4 "$OUT"/bootanimation-*.zip

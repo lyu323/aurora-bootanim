@@ -131,7 +131,7 @@ public final class MainActivity extends Activity {
         live.addView(buttonRow(liveNames, liveLs));
 
         LinearLayout safe = card();
-        TextView st = text("只替换第二屏 bootanimation.zip，不动第一屏 splash；30fps / 96 帧、ZIP 为存储模式、PNG 为 RGB 24 位、desc.txt 为 LF。模块 systemless 覆盖，写前备份原动画，随时可切换与还原。即时预览仅在点击后做一次 su 调用，命令由内部常量构成。不联网、无后台服务、不改系统分区。", 10f, 0xFFA9C6D2);
+        TextView st = text("只替换第二屏 bootanimation.zip，不动第一屏 splash；30fps / 96 帧、360×800 等比、ZIP 为存储模式、PNG 为 RGB 24 位、desc.txt 为 LF。模块 systemless 覆盖，写前备份原动画，随时可切换与还原。即时预览仅在点击后做一次 su 调用，命令由内部常量构成。不联网、无后台服务、不改系统分区。", 10f, 0xFFA9C6D2);
         st.setLineSpacing(dp(3), 1f);
         safe.addView(st);
     }
@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
         switch (p) {
             case 1: return "深渊心跳 · 暗红渐变 / 濒死心跳血月 / 灰烬雨 / 裂隙；part0 进场 36 帧，part1 循环 24 帧。";
             case 2: return "极简环 · 深空底 / 双色渐次点亮圆环 / 中心光点；体积最小，低配机首帧最快。";
-            default: return "极光晶核 · 双色极光丝带 / 菱形晶核 / 星点；540×1200、24fps，part0 进场、part1 无缝循环直到系统就绪。";
+            default: return "极光晶核 · 双色极光丝带 / 菱形晶核 / 星点；360×800 等比、30fps / 96 帧，part0 进场、part1 无缝循环直到系统就绪。";
         }
     }
 
