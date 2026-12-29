@@ -8,7 +8,7 @@ code{display:block;background:rgba(0,0,0,.30);border-radius:10px;padding:10px;fo
 .pill{display:inline-block;border:1px solid rgba(127,240,198,.4);border-radius:999px;padding:4px 10px;margin:2px;font-size:11px}
 .foot{font-size:11px;color:#9CB8C8;line-height:1.8}
 </style></head><body>
-<h1>极光开机动画 AuroraBootAnim</h1><div class="sub">3 套自制 540×1200 / 24fps · systemless 覆盖 · 可回滚</div>
+<h1>极光开机动画 AuroraBootAnim</h1><div class="sub">3 套自制 540×1200 / 30fps · 96 帧 · systemless 覆盖 · 可回滚</div>
 <div class="card"><div class="k">预设</div><div class="v">
 <span class="pill">aurora · 极光晶核</span><span class="pill">abyss · 深渊心跳</span><span class="pill">minimal · 极简环</span></div>
 <div class="k">切换（重启后生效）</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply aurora
@@ -17,10 +17,17 @@ sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply minimal</code>
 <div class="k">状态 / 校验 / 还原</div><code>sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh status
 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh verify
 sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh revert</code></div>
+<div class="card"><div class="k">临时 root / 软重启即时预览（v1.1.0）</div><div class="v">不刷模块、不改系统分区、不需要完整重启：一次性 shell 授权后用 AOSP 调试通道 <span class="pill">debug.bootanimation.path</span> + <span class="pill">ctl.start bootanim</span> 直接播放。软重启（zygote 重启）不走开机流程，这条通道同样有效。</div>
+<div class="k">播放 / 停止 / 软重启 / 状态</div><code>sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
+sh /data/adb/modules/aurora_bootanim/bin/preview.sh abyss 5
+sh /data/adb/modules/aurora_bootanim/bin/preview.sh --stop
+sh /data/adb/modules/aurora_bootanim/bin/preview.sh --softreboot minimal 5
+sh /data/adb/modules/aurora_bootanim/bin/preview.sh --status</code>
+<div class="k">未刷模块也能用（临时 root 直接传 zip 路径）</div><code>sh aurora-preview.sh /sdcard/Download/bootanimation-aurora.zip 5</code></div>
 <div class="card"><div class="k">配置与备份</div><div class="v">配置：/data/adb/aurora_bootanim/bootanim.conf（PRESET=）<br>原厂动画备份：/data/adb/aurora_bootanim/backup/bootanimation.zip<br>日志：/data/adb/aurora_bootanim/bootanim.log</div></div>
 <div class="card"><div class="k">故障恢复</div><div class="v">动画不显示或开机异常：在管理器里禁用/卸载本模块并重启；或 adb 执行
 <code>adb shell su -c 'touch /data/adb/modules/aurora_bootanim/disable'
 adb reboot</code>
 Magisk 安全模式也可开机按住音量减进入后卸载模块。</div></div>
-<div class="foot">bootanimation.zip 全部为 ZIP_STORED（存储模式）、PNG 为 RGB 24 位、desc.txt 为 LF、帧名连续；仅替换第二屏开机动画，不动第一屏 splash，不改系统分区、不改 SELinux/温控、不刷 boot、不联网、无后台服务、无二进制工具。模块 zip 与三套动画由 CI 从 tools/gen_frames.py 确定性生成。OTA 升级前请先卸载本模块。</div>
+<div class="foot">bootanimation.zip 全部为 ZIP_STORED（存储模式）、PNG 为 RGB 24 位、desc.txt 为 LF、帧名连续、30fps / 96 帧；仅替换第二屏开机动画，不动第一屏 splash，不改系统分区、不改 SELinux/温控、不刷 boot、不联网、无后台服务、无二进制工具。模块 zip 与三套动画由 CI 从 tools/gen_frames.py 确定性生成。OTA 升级前请先卸载本模块。</div>
 </body></html>

@@ -2,8 +2,8 @@
 
 ## 动画帧
 
-- `tools/gen_frames.py` 纯确定性函数生成，输入只有主题名与帧序号，无网络、无外部素材、无随机种子
-- 输出 PNG 为 RGB 24 位、540×1200，desc.txt 为 LF、FPS=24，帧编号 `00000.png` 连续
+- `tools/gen_frames.py` 纯确定性函数生成，输入只有主题名与帧序号，无网络、无外部素材、无随机种子；相位只用 2π 整数倍周期函数保证无缝循环
+- 输出 PNG 为 RGB 24 位、540×1200，desc.txt 为 LF、FPS=30，96 帧、帧编号 `00000.png` 连续
 - bootanimation.zip 全 ZIP_STORED；`check_safety.py` 逐套校验：
   ZIP 完整、全存储模式、desc.txt 格式、分段目录存在、帧编号连续、首尾帧 RGB 与尺寸、≤60MB
 
@@ -16,18 +16,27 @@
 - `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal`，路径硬编码；`revert` 写回备份或删除覆盖文件
 - `uninstall.sh` 只清理自身配置目录；系统分区从未被直接改写，模块移除即恢复
 - 无 `post-fs-data.sh` / `service.sh`，不增加开机脚本、不产生常驻循环
+- `bin/preview.sh`（= 独立 `tools/aurora-preview.sh`）走 AOSP 调试通道：
+  只把 zip 复制到 `/data/local/aurora_bootanim_preview.zip`（chmod 0644），
+  设置 `debug.bootanimation.path`、`ctl.start bootanim`、`service.bootanim.exit`；
+  `--softreboot` 追加 `ctl.restart zygote`（用户主动点击才执行）。
+  不刷模块、不 remount、不改 `/system`、不需要永久 root，一次性临时授权即可
 - 门禁禁止 `setenforce` / `resetprop` / `mount -o rw,remount` / `dd if=` / `insmod` /
-  `splash.img` / `curl` / `wget` / `http(s)://` 等模式
+  `splash.img` / `curl` / `wget` / `http(s)://` 等模式（**剥离 shell 注释后**检查，避免文档措辞误判）
 
 ## 预览 APK
 
 - 清单**零 `uses-permission`**；无 `<service>` / `<receiver>` / `<provider>`；
   无 assets、无 native so、无联网字符串
 - 动画由 `PreviewView.onDraw()` 纯 Canvas 实时重绘，Handler 只在 View 附着窗口时循环，
-  脱离窗口立即停止；不做文件读写、不执行 shell
+  脱离窗口立即停止；不做文件读写
+- 新增「临时 root / 软重启即时预览」卡片：仅在用户点击后做一次
+  `Runtime.exec(["su","-c",cmd])`，`cmd` 完全由内部常量拼成（预设名来自内部数组），
+  不接受任何用户输入或外部路径；未授权时只读展示，不重试轰炸
 
 ## 仍然存在的风险
 
+- `ctl.restart zygote` 会软重启框架（正在用的 App 会重载），属于用户主动触发的预期行为。
 - **卡开机风险客观存在**：分辨率/压缩方式/厂商校验任一不满足都可能不显示甚至卡 logo。
   已按社区规范逐项规避并给出安全模式恢复说明，但**未在真机验证**。
 - KSU 3.x 需 metamodule 才挂 `system/`；vivo/OriginOS 等可能还原替换。

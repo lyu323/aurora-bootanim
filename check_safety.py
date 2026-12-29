@@ -70,7 +70,7 @@ for p in PRESETS:
 m = zipfile.ZipFile(mod)
 bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
-for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh',
+for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
              'config/bootanim.conf', 'webroot/index.html']:
     bad(need not in mn, '模块缺少 ' + need)
 texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml',
@@ -80,11 +80,23 @@ other = [n for n in mn if n not in texts and not n.endswith('/') and not n.start
 bad(bool(other), '模块含非白名单二进制: ' + repr(other))
 for p in PRESETS:
     bad('presets/bootanimation-%s.zip' % p not in mn, '模块缺少预设 ' + p)
-blob = ''.join(m.read(n).decode('utf-8', 'ignore') for n in texts)
+# 只检查实际可执行文本，剥离 shell 注释行（文档里「不 setenforce」不应被误判）
+parts = []
+for n in texts:
+    s = m.read(n).decode('utf-8', 'ignore')
+    if n.endswith(('.sh', '.conf', '/update-binary')):
+        s = '\n'.join(l for l in s.split('\n') if not l.lstrip().startswith('#'))
+    parts.append(s)
+blob = '\n'.join(parts)
 for pat in ['setenforce', 'resetprop', 'mount -o rw,remount', 'rm -rf /system',
             'dd if=', 'insmod', 'http://', 'https://', 'curl ', 'wget ', 'splash.img',
             'mkswap', 'chmod 777', 'ro.debuggable']:
     bad(pat in blob, '模块文本含危险模式: ' + pat)
 bad('bootanimation.zip' not in blob, '模块未引用 bootanimation.zip')
+# 临时 root / 软重启即时预览能力必须在包内（AOSP 标准调试通道）
+bad('ctl.start bootanim' not in blob, '模块缺少 ctl.start bootanim 即时预览通道')
+bad('debug.bootanimation.path' not in blob, '模块缺少 debug.bootanimation.path 调试通道')
+bad('ctl.restart zygote' not in blob, '模块缺少软重启支持')
+bad(b'ctl.start bootanim' not in dex, 'APK dex 缺少即时预览能力')
 print('模块: 纯文本脚本 + 3 套预设资源，无危险模式')
 print('全部检查通过')

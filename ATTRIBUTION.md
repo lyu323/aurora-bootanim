@@ -17,6 +17,20 @@
   `debug.bootanimation.path` 与 `ctl.start bootanim` 可做免重启预览。
 - 野火 Android 动画文档同样强调无压缩 zip、desc.txt 用 LF、避免多余空行与文件。
 
+## 临时 root / 软重启即时预览通道
+
+- Android 12 开机动画定制指南里的**实时预览测试**小节给出完整 AOSP 调试通道：
+  `setprop debug.bootanimation.path /data/local/bootanimation.zip` 指定包、
+  `ctl.start bootanim` 手动拉起、`setprop service.bootanim.exit 1` 停止；
+  `bootanimation` 是 init 管理的 oneshot 服务，由 SurfaceFlinger 触发。
+  → 本项目 v1.1.0 把这条通道做成 `aurora-preview.sh` / 模块 `bin/preview.sh` /
+  预览 APK 卡片，用于「临时 root」与「软重启后也能看到动画」。
+- 软重启（`ctl.restart zygote`）只重启 Android 框架层、不重启内核、不重走开机流程，
+  因此正常开机动画不会出现；手动 `ctl.start bootanim` 是唯一不依赖硬重启的合规方式。
+  → 脚本的 `--softreboot` 在播放后执行 `ctl.restart zygote`，并明确说明模块与配置保持。
+- 该通道只写 `/data/local` 下临时 zip 与三个调试属性，不触碰 `/system`，
+  也不需要 metamodule 挂载，正好绕开 KSU 3.x 的挂载依赖与厂商系统校验。
+
 ## 玩机社区
 
 - 酷安《手把手教你制作开机动画》：PNG 建议 **24 位色深**、帧名位数统一且连续；

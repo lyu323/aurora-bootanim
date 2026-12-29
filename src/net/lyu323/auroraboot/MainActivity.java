@@ -21,6 +21,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+
 /**
  * 极光开机动画预览器：纯 framework Canvas 实时重绘三套动画，与 bootanimation.zip 的
  * 帧生成器（tools/gen_frames.py）视觉一致。零权限、零联网、零 assets、无后台服务。
@@ -31,7 +34,8 @@ public final class MainActivity extends Activity {
     private float dens;
     private LinearLayout box;
     private PreviewView preview;
-    private TextView info;
+    private TextView info, liveState;
+    private boolean busy = false;
     private int theme = 0; // 0 aurora / 1 abyss / 2 minimal
     private static final String[] NAMES = {"极光晶核", "深渊心跳", "极简环"};
     private static final String[] KEYS = {"aurora", "abyss", "minimal"};
@@ -104,8 +108,30 @@ public final class MainActivity extends Activity {
         cp.topMargin = dp(8);
         card.addView(copy, cp);
 
+        LinearLayout live = card();
+        TextView lh = text("临时 root / 软重启即时预览", 12f, 0xFFF2F8FC);
+        lh.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        live.addView(lh);
+        TextView ld = text("不刷模块、不改系统分区、不需完整重启：一次性 shell 授权后走 AOSP 调试通道手动拉起 bootanim。软重启不重走开机流程，这条通道同样有效。未刷模块时请把对应 zip 放到 /sdcard/Download/。", 10f, 0xFFA9C6D2);
+        ld.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams ldp = new LinearLayout.LayoutParams(-1, -2);
+        ldp.topMargin = dp(6); ldp.bottomMargin = dp(8);
+        live.addView(ld, ldp);
+        liveState = text("点「查看状态」读取当前调试通道", 10f, 0xFF7FF0C6);
+        liveState.setLineSpacing(dp(3), 1f);
+        live.addView(liveState);
+        final String[] liveNames = {"播放当前预设", "停止动画", "软重启并播放", "查看状态"};
+        View.OnClickListener[] liveLs = new View.OnClickListener[liveNames.length];
+        for (int i = 0; i < liveNames.length; i++) {
+            final int m = i;
+            liveLs[i] = new View.OnClickListener() {
+                @Override public void onClick(View v) { doPreview(m); }
+            };
+        }
+        live.addView(buttonRow(liveNames, liveLs));
+
         LinearLayout safe = card();
-        TextView st = text("只替换第二屏 bootanimation.zip，不动第一屏 splash；ZIP 为存储模式、PNG 为 RGB 24 位、desc.txt 为 LF。模块 systemless 覆盖，写前备份原动画，随时可切换与还原。不联网、无后台服务、不改系统分区。", 10f, 0xFFA9C6D2);
+        TextView st = text("只替换第二屏 bootanimation.zip，不动第一屏 splash；30fps / 96 帧、ZIP 为存储模式、PNG 为 RGB 24 位、desc.txt 为 LF。模块 systemless 覆盖，写前备份原动画，随时可切换与还原。即时预览仅在点击后做一次 su 调用，命令由内部常量构成。不联网、无后台服务、不改系统分区。", 10f, 0xFFA9C6D2);
         st.setLineSpacing(dp(3), 1f);
         safe.addView(st);
     }
@@ -158,6 +184,100 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
         lp.setMargins(dp(2), dp(4), dp(2), dp(2));
         t.setLayoutParams(lp);
+    }
+
+    private LinearLayout buttonRow(String[] names, View.OnClickListener... ls) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < names.length; i++) {
+            TextView b = chip(names[i]);
+            paintChip(b, false);
+            b.setTextColor(0xFFF2F8FC);
+            b.setOnClickListener(ls[i]);
+            r.addView(b);
+        }
+        return r;
+    }
+
+    /** 一次性 root shell：命令全部由内部常量构成，不接受用户输入。 */
+    private boolean checkRoot() {
+        Process p = null;
+        try {
+            p = Runtime.getRuntime().exec(new String[]{"su", "-c", "id -u"});
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()), 256);
+            String s = r.readLine();
+            p.waitFor();
+            return s != null && s.trim().equals("0");
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            if (p != null) p.destroy();
+        }
+    }
+
+    private String execSu(String cmd) {
+        Process p = null;
+        try {
+            p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
+            BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream()), 4096);
+            StringBuilder b = new StringBuilder();
+            String s;
+            while ((s = r.readLine()) != null) b.append(s).append('\n');
+            p.waitFor();
+            return b.toString();
+        } catch (Throwable ignored) {
+            return "";
+        } finally {
+            if (p != null) p.destroy();
+        }
+    }
+
+    /** mode: 0 播放 / 1 停止 / 2 软重启并播放 / 3 状态 */
+    private void doPreview(final int mode) {
+        if (busy) return;
+        busy = true;
+        final String key = KEYS[theme];
+        final String[] label = {"正在临时播放 " + key + "…", "正在停止动画…", "正在播放并软重启…", "读取状态…"};
+        liveState.setText(label[mode]);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String cmd;
+                if (mode == 3) {
+                    cmd = "echo UID=$(id -u); echo PATH=$(getprop debug.bootanimation.path); "
+                            + "echo SVC=$(getprop init.svc.bootanim); "
+                            + "echo MOD=$([ -f /data/adb/modules/aurora_bootanim/bin/preview.sh ] && echo yes || echo no)";
+                } else if (mode == 1) {
+                    cmd = "setprop service.bootanim.exit 1; setprop debug.bootanimation.path ''; echo stopped";
+                } else {
+                    String sfx = mode == 2 ? " --softreboot" : "";
+                    cmd = "M=/data/adb/modules/aurora_bootanim; "
+                            + "if [ -f \"$M/bin/preview.sh\" ]; then sh \"$M/bin/preview.sh\"" + sfx + " '" + key + "' 5; "
+                            + "else Z=/sdcard/Download/bootanimation-" + key + ".zip; "
+                            + "if [ -f \"$Z\" ]; then cp -f \"$Z\" /data/local/aurora_bootanim_preview.zip; "
+                            + "chmod 644 /data/local/aurora_bootanim_preview.zip; "
+                            + "setprop service.bootanim.exit 1; "
+                            + "setprop debug.bootanimation.path /data/local/aurora_bootanim_preview.zip; "
+                            + "setprop ctl.start bootanim; sleep 5; setprop service.bootanim.exit 1; "
+                            + "setprop debug.bootanimation.path ''; echo played_from_download; "
+                            + "else echo NO_ZIP:请把 bootanimation-" + key + ".zip 放到 /sdcard/Download/ 或先刷模块; fi; fi";
+                    if (mode == 2) cmd += "; setprop ctl.restart zygote";
+                }
+                final String out = execSu(cmd);
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        busy = false;
+                        String s = out.trim();
+                        if (s.isEmpty()) s = "未获得 root shell（临时授权即可，无需刷模块）";
+                        if (mode == 3) {
+                            s = s.replace("UID=", "root 身份：").replace("PATH=", "调试动画路径：")
+                                 .replace("SVC=", "bootanim 服务：").replace("MOD=", "模块脚本：");
+                        }
+                        liveState.setText(s);
+                        Toast.makeText(MainActivity.this, "已执行", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private int dp(float v) { return (int) (v * dens + 0.5f); }

@@ -17,13 +17,14 @@ if [ -f "$SRC" ]; then
 else
   ui_print " 警告：预设包缺失，模块不会覆盖开机动画"
 fi
-chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/uninstall.sh" 2>/dev/null
+chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/bin/preview.sh" "$MODPATH/uninstall.sh" 2>/dev/null
 
-ui_print " 极光开机动画 AuroraBootAnim v1.0.0"
-ui_print " - 540x1200 / 24fps，3 套预设，ZIP 为存储模式"
+ui_print " 极光开机动画 AuroraBootAnim v1.1.0"
+ui_print " - 540x1200 / 30fps，96 帧/套，ZIP 为存储模式"
 ui_print " - systemless 覆盖 system/media/bootanimation.zip"
 ui_print " - 原动画已备份至 /data/adb/aurora_bootanim/backup/"
 ui_print " - 切换：sh /data/adb/modules/aurora_bootanim/bin/bootanim.sh apply abyss"
+ui_print " - 临时root/软重启预览：sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5"
 ui_print " - 只换第二屏动画，不动第一屏 splash；OTA 前请先卸载本模块"
 # KernelSU 3.x 起 system/ 挂载由 metamodule 负责，这里只提示不阻断，避免不同实现误判
 [ -d /data/adb/metamodule ] || ui_print " 提示：KSU 3.x 若动画不生效，请确认已装 metamodule 并重启"

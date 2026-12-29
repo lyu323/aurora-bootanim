@@ -77,5 +77,6 @@ case "$1" in
   status) status ;;
   list) echo "aurora abyss minimal" ;;
   verify) for p in aurora abyss minimal; do verify "$(preset_zip "$p")"; done ;;
-  *) echo "usage: bootanim.sh apply [aurora|abyss|minimal] | revert | status | list | verify" ;;
+  preview) shift; sh "$MOD/bin/preview.sh" "$@" ;;
+  *) echo "usage: bootanim.sh apply [aurora|abyss|minimal] | revert | status | list | verify | preview <preset|zip> [secs]" ;;
 esac
