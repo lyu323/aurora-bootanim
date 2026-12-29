@@ -8,7 +8,7 @@ SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/data/workspace/v44/sdk}}
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
 AJ="$SDK/platforms/android-34/android.jar"
 [[ -x "$BT/aapt2" && -f "$AJ" ]] || { echo "缺少 build-tools / android-34"; exit 1; }
-VER=${APP_VERSION:-v1.1.1}
+VER=${APP_VERSION:-v1.2.0}
 OUT="$HERE/out"
 WORK=$(mktemp -d "${TMPDIR:-/dev/shm}/auroraboot.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
@@ -57,11 +57,35 @@ python3 "$HERE/check_safety.py" "$APK" "$ZIP" "$BT" "$OUT" "$HERE"
 echo "[5/6] 生成预览视频与独立临时-root 脚本"
 python3 "$HERE/tools/make_preview_video.py" "$OUT" "$VER"
 cp "$HERE/tools/aurora-preview.sh" "$OUT/aurora-preview.sh"
+cp "$HERE/tools/verify_module.sh" "$OUT/verify_module.sh"
 
-echo "[6/6] 落盘"
+echo "[6/6] 防呆化交付命名 + 落盘"
 cp "$APK" "$OUT/"
-(cd "$OUT" && sha256sum AuroraBootAnim-$VER-preview.apk AuroraBootAnim-$VER-module.zip \
-  AuroraBootAnim-$VER-module-magisk.zip AuroraBootAnim-$VER-preview.mp4 aurora-preview.sh \
-  bootanimation-aurora.zip bootanimation-abyss.zip bootanimation-minimal.zip > SHA256SUMS.txt)
-ls -l "$OUT"/AuroraBootAnim-$VER-preview.apk "$OUT"/AuroraBootAnim-$VER-module.zip \
-  "$OUT"/AuroraBootAnim-$VER-module-magisk.zip "$OUT"/AuroraBootAnim-$VER-preview.mp4 "$OUT"/bootanimation-*.zip
+# 唯一可刷包：名字直接写死 FLASH-THIS；其余 zip 一律 NOT-A-MODULE 前缀
+FLASH="$OUT/FLASH-THIS-AuroraBootAnim-$VER.zip"
+cp "$ZIP" "$FLASH"
+cp "$OUT/AuroraBootAnim-$VER-module-magisk.zip" "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip"
+for p in aurora abyss minimal; do
+  cp "$OUT/bootanimation-$p.zip" "$OUT/NOT-A-MODULE-bootanimation-$p.zip"
+done
+# 全集包（明确不可刷）+ 根目录醒目说明
+BUNDLE="$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-bundle.zip"
+PACK="$OUT/.bundle"; rm -rf "$PACK"; mkdir -p "$PACK"
+cp "$OUT/AuroraBootAnim-$VER-preview.mp4" "$OUT/AuroraBootAnim-$VER-preview.apk" \
+   "$OUT/aurora-preview.sh" "$OUT/verify_module.sh" \
+   "$OUT/NOT-A-MODULE-bootanimation-aurora.zip" "$OUT/NOT-A-MODULE-bootanimation-abyss.zip" \
+   "$OUT/NOT-A-MODULE-bootanimation-minimal.zip" \
+   "$OUT/NOT-A-MODULE-AuroraBootAnim-$VER-magisk.zip" "$PACK/"
+cp "$HERE/module/HOW_TO_FLASH.txt" "$PACK/000-先读我-DO-NOT-FLASH.txt"
+printf '%s\n' '本压缩包是「取文件用的全集包」，根目录没有 module.prop，' \
+  '刷入 KernelSU 必然报 Error: specified file not found in archive。' \
+  '唯一可刷的是单独发的 FLASH-THIS-AuroraBootAnim-*.zip，且不要解压。' > "$PACK/000-请勿刷此包.txt"
+(cd "$OUT" && sha256sum "FLASH-THIS-AuroraBootAnim-$VER.zip" \
+  "AuroraBootAnim-$VER-preview.mp4" "AuroraBootAnim-$VER-preview.apk" \
+  aurora-preview.sh verify_module.sh > SHA256SUMS.txt)
+cp "$OUT/SHA256SUMS.txt" "$PACK/"
+(cd "$PACK" && zip -q -r -X -0 "$BUNDLE" .)
+rm -rf "$PACK"
+# bundle 自身校验值追加（不含自身，避免循环）
+(cd "$OUT" && sha256sum "NOT-A-MODULE-AuroraBootAnim-$VER-bundle.zip" >> SHA256SUMS.txt)
+ls -l "$FLASH" "$BUNDLE" "$OUT/AuroraBootAnim-$VER-preview.mp4"

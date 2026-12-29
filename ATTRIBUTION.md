@@ -72,3 +72,31 @@
 不加开机音频（避免音频权限与厂商差异）、不内置任何 so/jar/二进制工具。
 社区常见的「禁用 cached_apps_freezer / 提高刷新率 / 关闭温控」等玄学调参一概不碰。
 `check_safety.py` 会对其中关键字做发布门禁。
+
+## 刷写失败排查（v1.2.0 新增）
+
+- KernelSU 官方「模块开发指南」：模块就是 `/data/adb/modules` 下满足结构的文件夹，
+  **不含 `module.prop` 就不被认为是模块**；`id` 必须匹配 `^[a-zA-Z][a-zA-Z0-9._-]+$`；
+  `versionCode` 为整数；`ui_print` / `abort` 为安装器提供的函数；
+  新装/更新模块默认放 `modules_update`，重启后生效。
+- KernelSU Developer Portal「Releasing」给出模块仓库校验器逐项规则：
+  `module.prop` 位于 ZIP **根目录**（≤64 KiB、UTF-8、stored 或 deflate）、
+  六必需字段且重复键被拒、`id` 与登记一致、无绝对路径 / `..` / 反斜杠 / 加密条目、
+  无两个条目解压到同一路径、只用 stored / deflate / deflate64 / LZMA / XZ。
+- 「KernelSU Modules 发布流程」补充：ZIP ≤100 MiB、条目 ≤20000、压缩比 ≤200、
+  模块脚本从自身位置推导目录而不写死安装路径、一个 Release 只能有一个模块 ZIP。
+- GitHub issue tiann/KernelSU#1621「安装模块显示 specified file not found in archive」：
+  维护者回复「该模块不符合规范，缺少一些必要的描述文件以及脚本」，
+  并指出含 KSU 明确不支持的行为（`.replace` 方式）也会失败。
+- 「元模块」文档：KSU 3.x 的 `system/` 挂载由 metamodule 提供（推荐 Hybrid Mount），
+  普通模块不含 `metamodule=1` 时不会自己挂载。
+- GitCode 模块开发笔记：`customize.sh` 在所有文件解包并应用默认权限后**被 source**，
+  最简安装器就是把 `module.prop` / `customize.sh` 放在 ZIP 根目录；
+  KSU 模块**不支持在自定义 Recovery 中安装**。
+- 社区 LSPosed 安装失败日志显示 KSU 安装器是逐个 `inflating: module.prop`、
+  `inflating: customize.sh` 地按名提取，缺失即报 "not exists / Failed to install module script"，
+  与本次报错同源。
+
+以上规则全部落进 `tools/pack_module.py` 的 `selfcheck()`、`check_safety.py` 与
+`tools/verify_module.sh`；交付命名做防呆，避免用户把「全集包 / 动画素材 / 解压后的文件夹」
+当成模块刷入。

@@ -71,7 +71,8 @@ m = zipfile.ZipFile(mod)
 bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
-             'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip']:
+             'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip',
+             'HOW_TO_FLASH.txt']:
     bad(need not in mn, '模块缺少 ' + need)
 # ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
 bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
@@ -88,7 +89,7 @@ for n in mn:
     bad(n.startswith('/') or '..' in n or '\\' in n, '条目路径不合规: ' + n)
     mm = m.getinfo(n).external_attr >> 16
     bad((mm >> 12) not in (0o10, 0o4), '条目疑似符号链接/特殊文件: %s mode=%s' % (n, oct(mm)))
-texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml',
+texts = [n for n in mn if n.endswith(('.sh', '.conf', '.html', '.prop', '.xml', '.txt',
                                      '/update-binary', '/updater-script'))]
 allowed_bin = ('presets/', 'system/media/')
 other = [n for n in mn if n not in texts and not n.endswith('/') and not n.startswith(allowed_bin)]
@@ -113,5 +114,11 @@ bad('ctl.start bootanim' not in blob, '模块缺少 ctl.start bootanim 即时预
 bad('debug.bootanimation.path' not in blob, '模块缺少 debug.bootanimation.path 调试通道')
 bad('ctl.restart zygote' not in blob, '模块缺少软重启支持')
 bad(b'ctl.start bootanim' not in dex, 'APK dex 缺少即时预览能力')
+# 防呆：包内其它 zip 不能被误当模块刷入
+for n in mn:
+    if n.endswith('.zip') and n.startswith('presets/'):
+        import io as _io
+        inner = zipfile.ZipFile(_io.BytesIO(m.read(n)))
+        bad('module.prop' in inner.namelist(), '预设包含 module.prop，可能被误刷: ' + n)
 print('模块: KSU 官方规范（根目录 module.prop / 无 META-INF / 无符号链接 / 全 STORED）+ 3 套预设')
 print('全部检查通过')

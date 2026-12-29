@@ -1,0 +1,33 @@
+极光开机动画 AuroraBootAnim · 刷入说明
+=====================================
+
+【只刷这个文件】
+本 zip 就是 KernelSU / APatch 的模块包。
+在管理器里点 ⊕ → 从本地安装 → 直接选中本 zip 文件。
+
+【千万不要】
+1. 不要解压后再刷：KernelSU 只能安装「未解压的 ZIP 文件」，不支持文件夹。
+   解压后选中文件夹或选中里面的 presets/bootanimation-*.zip，都会报
+   "Error: specified file not found in archive"（ksud 按精确名取根目录 module.prop 失败）。
+2. 不要刷「全集包 / bundle / NOT-A-MODULE」开头的压缩包，那是给你取文件的，
+   根目录没有 module.prop，刷它必然报同样的错。
+3. 不要刷 bootanimation-*.zip：那是动画素材，不是模块。
+
+【本包结构（KSU 官方规范）】
+module.prop                          根目录、精确名、LF、六个必需字段
+customize.sh / uninstall.sh           安装与卸载钩子
+HOW_TO_FLASH.txt                     本说明
+bin/bootanim.sh  bin/preview.sh      切换 / 即时预览
+config/bootanim.conf                 预设配置
+webroot/index.html                   模块 WebUI
+presets/*.zip                        三套动画素材（不含 module.prop）
+system/media/bootanimation.zip       安装即生效的 systemless 覆盖文件
+
+【刷完】
+重启设备生效。KernelSU 3.x 的 system/ 挂载需要 metamodule（官方推荐 Hybrid Mount）。
+若厂商 ROM 有系统校验导致不生效，可用临时 root 即时预览通道：
+  sh /data/adb/modules/aurora_bootanim/bin/preview.sh aurora 5
+它不依赖挂载、不需要完整重启，软重启后同样可播放。
+
+只替换第二屏开机动画，不动第一屏 splash、不刷 boot、不改系统分区。
+OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块并重启。

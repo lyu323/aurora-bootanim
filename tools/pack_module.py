@@ -14,6 +14,7 @@ ksud 的 `_install_module` 第一步是
 
 另出一个 Magisk 兼容包：在主包基础上只追加两个纯文本 META-INF 条目。
 """
+import io
 import os
 import re
 import sys
@@ -32,6 +33,7 @@ SOURCES = [
     'bin/preview.sh',
     'config/bootanim.conf',
     'webroot/index.html',
+    'HOW_TO_FLASH.txt',
 ]
 
 MAGISK_UPDATE_BINARY = '''#!/sbin/sh
@@ -140,6 +142,12 @@ def selfcheck(path, magisk=False):
         assert 'META-INF/com/google/android/update-binary' in names, 'Magisk 包缺少 update-binary'
     assert 'system/media/bootanimation.zip' in names, '缺少安装即生效的 systemless 覆盖文件'
     assert 'customize.sh' in names and 'bin/preview.sh' in names
+    assert 'HOW_TO_FLASH.txt' in names, '缺少防呆说明文件'
+    # 防呆：包内其它 zip 绝不能含有 module.prop，避免用户解压后误刷
+    for n in names:
+        if n.endswith('.zip') and n.startswith('presets/'):
+            inner = zipfile.ZipFile(io.BytesIO(z.read(n)))
+            assert 'module.prop' not in inner.namelist(), '预设包不应含 module.prop'
     print('  预检通过: module.prop 可按名提取 / 路径合规 / 无符号链接 / 全 STORED')
 
 
