@@ -1,8 +1,10 @@
 #!/system/bin/sh
 # 极光开机动画 · 临时 root / 软重启即时预览
 #
-# v1.7.0：加 preview.lock 互斥（防并发叠加 bind），播完严格复位
-#   service.bootanim.exit=1，避免锁屏解锁/亮屏时被系统误拉起后一直循环。
+# v1.9.0：加 trap 兜底。旧版若脚本在 sleep 期间被杀（强制停止 / 进程回收），
+#   service.bootanim.exit=0 与一层 bind 会残留 —— 之后任何一次亮屏/解锁
+#   拉起 bootanim 都会循环播放不退出，即「莫名其妙显示动画」的另一真因。
+#   现在 EXIT/INT/TERM 一律走 stop()，且 stop() 调统一 release.sh 拆全部层。
 #
 # v1.5.0 修正（之前预览"没效果"的真因）：
 #  AOSP bootanimation 没有 debug.bootanimation.path 属性，且开机完成后
@@ -68,11 +70,13 @@ unbind_tmp() {
 }
 
 stop() {
-  # 严格收尾：先置退出标志再解绑，避免残留 0 让后续 bootanim 一直循环
+  trap - 0 INT TERM 2>/dev/null
+  # 先置退出标志让正在播的 bootanim 立刻 checkExit，再调统一收尾拆全部 bind 层
   setprop service.bootanim.exit 1 2>/dev/null
   unbind_tmp
+  [ -f "$MOD/bin/release.sh" ] && sh "$MOD/bin/release.sh" >/dev/null 2>&1
   rmdir "$LOCK" 2>/dev/null
-  log "已停止动画并解除预览 bind，退出标志已复位"
+  log "已停止动画并解除全部 bind，退出标志已复位"
 }
 
 status() {
@@ -108,6 +112,10 @@ verify_zip "$SRC" || {
 mkdir -p "$CFG" 2>/dev/null
 # 原子互斥锁：防止守护/手动/软重启并发进入，叠加 bind 后只 umount 一层导致动画残留
 mkdir "$LOCK" 2>/dev/null || { log "已有预览在进行，跳过本次（防叠加 bind）"; exit 0; }
+# 任何异常退出（被杀 / 中断 / 正常结束）都必须收尾，不能留 exit=0 或 bind 层
+trap 'stop' 0
+trap 'stop; exit 130' INT
+trap 'stop; exit 143' TERM
 cp -f "$SRC" "$TMP" 2>/dev/null || { log "复制到 /data/local 失败（需要临时 root）"; rmdir "$LOCK" 2>/dev/null; exit 1; }
 chmod 0644 "$TMP" 2>/dev/null
 
@@ -121,7 +129,7 @@ setprop ctl.start bootanim 2>/dev/null
 log "已触发播放（${SECS}s）：bind 到 $(wc -l < "$PBOUND" 2>/dev/null) 个真实路径"
 
 sleep "$SECS"
-stop
+stop   # 主动收尾；trap 0 里的二次调用因 stop 开头清了 trap 而不会重复
 
 if [ "$SOFT" = "1" ]; then
   log "执行软重启 zygote（不重启内核，模块与动画配置保持）"

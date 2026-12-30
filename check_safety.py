@@ -100,7 +100,8 @@ bad(m.testzip() is not None, '模块 ZIP 损坏')
 mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
              'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip',
-             'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'boot-completed.sh', 'bin/softboot.sh']:
+             'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'boot-completed.sh', 'bin/softboot.sh',
+             'bin/release.sh']:
     bad(need not in mn, '模块缺少 ' + need)
 # ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
 bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
@@ -180,8 +181,7 @@ bad('重新探测并绑定' not in m.read('webroot/index.html').decode('utf-8','
 _conf = m.read('config/bootanim.conf').decode('utf-8','ignore')
 bad(not re.search(r'^SOFTBOOT_GUARD=0$', _conf, re.M), '自动播放守护默认必须关闭（防误触发）')
 _bc = m.read('boot-completed.sh').decode('utf-8','ignore')
-bad('mount.sh" unbind' not in _bc, '开机完成后必须释放早期 bind')
-bad('service.bootanim.exit 1' not in _bc, '开机完成后必须复位退出标志')
+bad('bin/release.sh' not in _bc, '开机完成钩子必须复用统一收尾 bin/release.sh')
 _sv = m.read('service.sh').decode('utf-8','ignore')
 bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv,
     '守护缺少「完整软重启周期」严格状态机（仅 pid 抖动会误触发）')
@@ -193,6 +193,29 @@ bad('mount.sh" remount' in _ap.split('revert()')[0],
 bad('bind_released_at' not in _bc, '开机完成钩子未记录释放状态')
 bad('防误触发' not in m.read('webroot/index.html').decode('utf-8','ignore'),
     'WebUI 缺少防误触发说明')
+# v1.9.0：收尾不再依赖 KernelSU 专有 boot-completed.sh（Magisk/APatch 不执行它）
+bad('bin/release.sh' not in mn, '缺少统一收尾脚本 bin/release.sh')
+_rel = m.read('bin/release.sh').decode('utf-8','ignore')
+bad('service.bootanim.exit 1' not in _rel or 'mount.sh" unbind' not in _rel,
+    '统一收尾未复位退出标志/未拆开机层 bind')
+bad('preview.bound' not in _rel, '统一收尾未拆预览层 bind')
+_sv2 = m.read('service.sh').decode('utf-8','ignore')
+bad('bin/release.sh' not in _sv2 or 'sys.boot_completed' not in _sv2,
+    'service.sh 缺少跨框架独立收尾（Magisk 无 boot-completed.sh）')
+bad('last_saw_down' in _sv2 or 'cur_svc' in _sv2,
+    '守护仍含 zygote 状态抖动误判分支（解锁/亮屏会误播）')
+bad('service.bootanim.exit 1' not in _sv2.split('while :;')[-1],
+    '守护缺少 exit 标志持续看门（preview 被杀残留 0 会循环播）')
+_cus = m.read('customize.sh').decode('utf-8','ignore')
+bad("sed -i 's/^SOFTBOOT_GUARD=.*/SOFTBOOT_GUARD=0/'" not in _cus,
+    '安装器未在覆盖安装时强制迁移旧守护配置')
+bad("trap 'stop' 0" not in m.read('bin/preview.sh').decode('utf-8','ignore'),
+    '预览缺少 trap 异常收尾（被杀会残留 exit=0 与 bind 层）')
+for _f in ['boot-completed.sh', 'uninstall.sh']:
+    bad('bin/release.sh' not in m.read(_f).decode('utf-8','ignore'),
+        _f + ' 未复用统一收尾')
+bad('bind.at' not in m.read('post-fs-data.sh').decode('utf-8','ignore'),
+    '开机早期未记录覆盖起始时间（诊断无法确认暴露窗口）')
 bad('boot-completed.sh' not in mn, '模块缺少 boot-completed.sh 官方开机完成钩子')
 bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv, '守护缺少完整软重启周期状态机')
 bad('guard.state' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态')

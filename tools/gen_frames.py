@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""极光开机动画帧生成器 v1.8.0（轻量化重做：更流畅、更精致、不掉帧）。
+"""极光开机动画帧生成器 v1.9.0（轻量化 + 辉光精致化：更流畅、更炫酷、不掉帧）。
 
 纯代码确定性绘制，无外部素材、无联网、无随机源（相位只依赖帧序号），
 帧内容完全一致；PNG 编码字节依赖 Pillow 版本，发布以 CI 的 SHA256SUMS 为准。
@@ -21,6 +21,9 @@ v1.8.0 卡顿根因与修复（可量化）：
     - 运动改为缓慢低频（1 圈/循环、呼吸幅度 0.1），帧间差更小，观感更顺
     - PNG 用 optimize + compress_level=9 编码，进一步减小读取量
   门禁新增单帧均值/峰值、包体积与帧间差上限，防止以后改动画又悄悄变卡。
+  v1.9.0 精致化（全部低频，仍严守轻量护栏）：中心辉光提亮、暗角收浅、
+  几何母题加双层柔光与更粗描边、四角角标随进场依次亮起、标题下沿微光带、
+  主题色相缓慢呼吸；运动仍 1 圈/循环、呼吸幅度 0.10，帧间差不变量级。
 
 四套共用同一套电影级管线，配色与几何母题不同：
   aurora  极光核心：青蓝紫 / 六边晶核 / 极光绸带
@@ -101,11 +104,16 @@ def base(theme, ph, intro):
     cx, cy = 0.5, 0.44
     d2 = (xx - cx) ** 2 + (yy - cy) ** 2
     # 三层大半径柔光，呼吸幅度小（0.90~1.0），运动更缓、帧间差更小
-    for rad, amp, tint in [(0.20, 62, T['c1']), (0.075, 74, T['c2']), (0.022, 66, T['hot'])]:
-        g = np.exp(-d2 / rad) * amp * (0.90 + 0.10 * np.sin(p))
+    # 主题色相缓慢呼吸：三色柔光权重随相位低频交替，仍是整数倍周期（首尾一致）
+    w1 = 0.34 + 0.06 * np.sin(p)
+    w2 = 0.33 + 0.06 * np.sin(p + TAU / 3)
+    w3 = 0.33 + 0.06 * np.sin(p + 2 * TAU / 3)
+    for rad, amp, tint, w in [(0.20, 82, T['c1'], w1), (0.075, 94, T['c2'], w2),
+                              (0.022, 84, T['hot'], w3)]:
+        g = np.exp(-d2 / rad) * amp * w * 3.0 * (0.90 + 0.10 * np.sin(p))
         a += g[:, :, None] * np.array(tint, dtype=np.float32)[None, None, :] / 255.0
-    a *= (0.50 + 0.50 * intro)
-    v = 1.0 - 0.30 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
+    a *= (0.55 + 0.45 * intro)
+    v = 1.0 - 0.26 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
     a *= v[:, :, None]
     return clamp8(quant(a))
 
@@ -134,7 +142,7 @@ def glow_layer(theme, ph, intro):
         rr = 30 + q * (w * 0.55)
         alpha = (1 - q) ** 1.8
         d.arc((cx - rr, cy - rr, cx + rr, cy + rr), 0, 360,
-              fill=rgb([c1, c2][k], 0.20 * alpha), width=3)
+              fill=rgb([c1, c2][k], 0.26 * alpha), width=4)
 
     # 共通：8 颗大颗粒轨道光点（替代 v1.7 的 52 粒子 + 64 星尘）
     for i in range(8):
@@ -143,8 +151,8 @@ def glow_layer(theme, ph, intro):
         ang = a0 + p
         px, py = cx + np.cos(ang) * rad, cy + np.sin(ang) * rad * 0.80
         col = [c1, c2, c3, hot][i % 4]
-        d.ellipse((px - 2.4, py - 2.4, px + 2.4, py + 2.4), fill=rgb(col, 0.80))
-        d.ellipse((px - 5.5, py - 5.5, px + 5.5, py + 5.5), outline=rgb(col, 0.22), width=1)
+        d.ellipse((px - 3.0, py - 3.0, px + 3.0, py + 3.0), fill=rgb(col, 0.85))
+        d.ellipse((px - 7, py - 7, px + 7, py + 7), outline=rgb(col, 0.26), width=2)
 
     if theme == 'aurora':
         # 宽幅极光绸带：4 条低频弯曲色带，大面积铺陈
@@ -155,12 +163,12 @@ def glow_layer(theme, ph, intro):
                 y = cy - 60 + k * 32 + np.sin(u * 5.2 + p + k * 1.3) * 20 \
                     + np.sin(u * 2.3 - p * 2 + k) * 10
                 pts.append((x, y))
-            d.line(pts, fill=rgb(col, 0.11 * (0.5 + 0.5 * intro)), width=24)
-            d.line(pts, fill=rgb(col, 0.16 * (0.5 + 0.5 * intro)), width=9)
+            d.line(pts, fill=rgb(col, 0.10 * (0.5 + 0.5 * intro)), width=30)
+            d.line(pts, fill=rgb(col, 0.19 * (0.5 + 0.5 * intro)), width=12)
         # 六边晶核（慢旋）
         ang = p
         r = (26 + 3 * np.sin(p * 2)) * (0.55 + 0.45 * intro)
-        for scale, col, wid in [(1.0, c2, 3), (0.62, hot, 2)]:
+        for scale, col, wid in [(1.0, c2, 4), (0.62, hot, 3)]:
             poly = [(cx + np.cos(ang + j * TAU / 6) * r * scale,
                      cy + np.sin(ang + j * TAU / 6) * r * scale) for j in range(6)]
             d.polygon(poly, outline=rgb(col, 0.85), width=wid)
@@ -174,11 +182,16 @@ def glow_layer(theme, ph, intro):
                 a1 = p * (1 if k % 2 == 0 else -1) + s * TAU / 4
                 d.arc((cx - rr, cy - rr, cx + rr, cy + rr),
                       int(np.degrees(a1)), int(np.degrees(a1 + 1.05)),
-                      fill=rgb([c1, c2][k], 0.48 + 0.28 * beat), width=3)
-        r = (24 + 5 * beat) * (0.6 + 0.4 * intro)
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=rgb(c1, 0.85), width=3)
+                      fill=rgb([c1, c2][k], 0.48 + 0.28 * beat), width=4)
+        # 破碎弧外层柔光（低频加厚，不增高频细节）
+        for k2 in range(2):
+            rr2 = 34 + 20 * k2 + 7 * beat
+            d.arc((cx - rr2 - 7, cy - rr2 - 7, cx + rr2 + 7, cy + rr2 + 7), 0, 360,
+                  fill=rgb([c1, c2][k2], 0.10), width=9)
+        r = (26 + 5 * beat) * (0.6 + 0.4 * intro)
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=rgb(c1, 0.88), width=4)
         d.ellipse((cx - r * 0.62, cy - r * 0.62, cx + r * 0.62, cy + r * 0.62),
-                  outline=rgb(c2, 0.45), width=2)
+                  outline=rgb(c2, 0.50), width=3)
 
     elif theme == 'nebula':
         # 三条对数螺旋臂（旋转 + 呼吸）
@@ -189,8 +202,8 @@ def glow_layer(theme, ph, intro):
                 a1 = u * 4.0 + k * TAU / 3 + p * (1 if k % 2 == 0 else -1)
                 r = (8 + u * 76) * (0.90 + 0.10 * np.sin(p * 2 + k))
                 pts.append((cx + np.cos(a1) * r, cy + np.sin(a1) * r * 0.74))
-            d.line(pts, fill=rgb(col, 0.12 * (0.5 + 0.5 * intro)), width=11)
-            d.line(pts, fill=rgb(col, 0.70 * (0.5 + 0.5 * intro)), width=3)
+            d.line(pts, fill=rgb(col, 0.10 * (0.5 + 0.5 * intro)), width=15)
+            d.line(pts, fill=rgb(col, 0.74 * (0.5 + 0.5 * intro)), width=4)
         for k in range(2):
             rr = (38 + 16 * k) * (0.90 + 0.10 * np.sin(p - k * 0.7))
             a1 = np.degrees(p * (1 if k % 2 == 0 else -1) + k * 1.4)
@@ -204,15 +217,18 @@ def glow_layer(theme, ph, intro):
             ln = (28 + 14 * (0.5 + 0.5 * np.sin(p * 2 + i * 0.5))) * (0.55 + 0.45 * intro)
             d.line([(cx + np.cos(a1) * 22, cy + np.sin(a1) * 22),
                     (cx + np.cos(a1) * (22 + ln), cy + np.sin(a1) * (22 + ln))],
-                   fill=rgb([c1, c2, c3][i % 3], 0.38), width=3)
+                   fill=rgb([c1, c2, c3][i % 3], 0.42), width=4)
         for k in range(2):
             rr = 36 + 20 * k + 3 * np.sin(p - k)
             d.arc((cx - rr, cy - rr, cx + rr, cy + rr), 0, 360,
-                  fill=rgb([c1, c2][k], 0.50), width=2)
-        d.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=rgb(hot, 0.9))
+                  fill=rgb([c1, c2][k], 0.12), width=11)
+            d.arc((cx - rr, cy - rr, cx + rr, cy + rr), 0, 360,
+                  fill=rgb([c1, c2][k], 0.54), width=3)
+        d.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=rgb(hot, 0.92))
 
     # 高亮核心点（单个，不铺碎点）
-    d.ellipse((cx - 4, cy - 4, cx + 4, cy + 4), fill=rgb(hot, 0.90))
+    d.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=rgb(hot, 0.92))
+    d.ellipse((cx - 12, cy - 12, cx + 12, cy + 12), outline=rgb(hot, 0.20), width=2)
     return L.resize((W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.6))
 
 
@@ -228,7 +244,7 @@ def hud_layer(theme, ph, intro, loop):
     R = 116
     # 进场：主环随 intro 从 -90° 逐段画出；循环段完整且缓慢旋转
     sweep = 300 * intro
-    d.arc((cx - R, cy - R, cx + R, cy + R), -90, -90 + sweep, fill=rgb(c1, 0.42), width=2)
+    d.arc((cx - R, cy - R, cx + R, cy + R), -90, -90 + sweep, fill=rgb(c1, 0.46), width=3)
     # 24 刻度（比 v1.7 的 36 更少、更干净），随时间整体旋转一圈
     for i in range(24):
         a1 = -np.pi / 2 + i * TAU / 24 + p
@@ -239,12 +255,17 @@ def hud_layer(theme, ph, intro, loop):
     # 进度弧：循环扫描（整数倍周期）
     s = (0.5 + 0.5 * np.sin(p - 1.0)) * 260
     d.arc((cx - R - 12, cy - R - 12, cx + R + 12, cy + R + 12),
-          -90, -90 + s, fill=rgb(c2, 0.60), width=2)
-    # 四角角标
+          -90, -90 + s, fill=rgb(c2, 0.64), width=3)
+    # 四角角标：进场时按 intro 依次亮起（左上→右上→左下→右下），循环段全亮
     m, ss = 24, 14
+    ci = 0
     for X, Y, dx, dy in [(m, m, 1, 1), (W - m, m, -1, 1), (m, H - m, 1, -1), (W - m, H - m, -1, -1)]:
-        d.line([(X, Y), (X + dx * ss, Y)], fill=rgb(c1, 0.38), width=2)
-        d.line([(X, Y), (X, Y + dy * ss)], fill=rgb(c1, 0.38), width=2)
+        a_corner = min(1.0, max(0.0, intro * 4 - ci)) if not loop else 1.0
+        if a_corner > 0.02:
+            col = rgb(c1, 0.42 * a_corner)
+            d.line([(X, Y), (X + dx * ss, Y)], fill=col, width=2)
+            d.line([(X, Y), (X, Y + dy * ss)], fill=col, width=2)
+        ci += 1
     # 底部进度条（进场单调升到 1，循环段 cos 从 1 起，接续不回缩）
     # v1.8.0 修历史 bug：旧 y=H-132 正好横穿标题文字（abyss 尤其明显，像删除线）；
     # 移到标题层分隔线下方，形成「标题→副标题→分隔线→进度条」的干净节奏。
@@ -276,6 +297,7 @@ def label(theme, alpha):
     sw = d.textlength(sub, font=FONT_SM)
     d.text(((W - sw) / 2, 68), sub, font=FONT_SM, fill=rgb(T['txt'], a * 0.60))
     d.line([(W * 0.32, 100), (W * 0.68, 100)], fill=rgb(T['txt'], a * 0.48), width=2)
+    d.line([(W * 0.36, 106), (W * 0.64, 106)], fill=rgb(T['hot'], a * 0.16), width=3)
     return L
 
 

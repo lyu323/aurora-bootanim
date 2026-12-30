@@ -38,6 +38,7 @@ SOURCES = [
     'bin/softboot.sh',
     'bin/diag.sh',
     'bin/mount.sh',
+    'bin/release.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
@@ -174,11 +175,19 @@ def selfcheck(path, magisk=False):
     conf = z.read('config/bootanim.conf').decode('utf-8','ignore')
     assert re.search(r'^SOFTBOOT_GUARD=0$', conf, re.M), '自动播放默认必须关闭'
     bc = z.read('boot-completed.sh').decode('utf-8','ignore')
-    assert 'mount.sh" unbind' in bc and 'service.bootanim.exit 1' in bc, '开机完成后未释放 bind/复位退出标志'
+    assert 'bin/release.sh' in bc, '开机完成钩子未复用统一收尾 bin/release.sh'
     assert 'preview.lock' in z.read('bin/preview.sh').decode('utf-8','ignore'), '预览缺少互斥锁'
     _bs = z.read('bin/bootanim.sh').decode('utf-8','ignore')
     _apply = _bs.split('revert()')[0]
     assert 'mount.sh" remount' not in _apply, 'apply 不应重挂 bind（防亮屏/解锁误显示）'
+    assert 'bin/release.sh' in names, '缺少统一收尾脚本 bin/release.sh'
+    _sv = z.read('service.sh').decode('utf-8','ignore')
+    assert 'bin/release.sh' in _sv and 'sys.boot_completed' in _sv, 'service.sh 缺少独立收尾（Magisk 无 boot-completed.sh）'
+    assert 'last_saw_down' not in _sv and 'cur_svc' not in _sv, '守护仍有 zygote 抖动误判分支'
+    assert 'SOFTBOOT_GUARD=0' in z.read('customize.sh').decode('utf-8','ignore'), '安装器未强制迁移旧守护配置'
+    assert "trap 'stop' 0" in z.read('bin/preview.sh').decode('utf-8','ignore'), '预览缺少 trap 异常收尾'
+    assert 'bin/release.sh' in z.read('boot-completed.sh').decode('utf-8','ignore'), 'boot-completed 未复用统一收尾'
+    assert 'bin/release.sh' in z.read('uninstall.sh').decode('utf-8','ignore'), '卸载未复用统一收尾'
     assert '一键诊断' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板'
     for ic in ['icons/action.png', 'icons/webui.png']:
         assert ic in names and z.read(ic)[:8] == b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic

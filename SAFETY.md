@@ -93,5 +93,14 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   以 `optimize=True, compress_level=9` 编码 PNG；这些是构建期绘制参数，
   不改动模块内任何运行时脚本。门禁新增单帧均值 <90KB / 峰值 <105KB /
   单套包 <8MB / 平均帧间差 <4.0 的防卡顿断言。
+- v1.9.0 跨框架收尾：`bin/release.sh` 是唯一幂等收尾入口，由 `service.sh`
+  （late_start service，KSU/Magisk/APatch 通用）等待 `sys.boot_completed=1` 后调用，
+  `boot-completed.sh` 只是 KSU 上的加速通道，`uninstall.sh` 与 `preview.sh` 的
+  `stop()` 同样调用它。收尾只做：umount 记录在 `preview.bound` / `bind.state`
+  里的本模块 bind 层、清 `preview.lock`、`service.bootanim.exit 1`、写 `release.state`；
+  二次巡检仅在本次确实存在本模块 bind 层时才对探测路径额外 umount，绝不碰系统
+  自己的 overlay。`preview.sh` 用 `trap` 保证异常退出也收尾。
+  `customize.sh` 覆盖安装时强制 `SOFTBOOT_GUARD=0` 并清理旧状态。
+  门禁对以上各点、以及「守护不得含 zygote 抖动判定」均有断言。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

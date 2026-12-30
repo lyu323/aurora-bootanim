@@ -23,6 +23,7 @@ if [ ! -f "$CFG/backup/bootanimation.zip" ]; then
 fi
 
 # 3) 开机动画前完成 systemless bind 覆盖（不依赖 metamodule、不改分区）
+echo "$(date '+%m-%d %H:%M:%S')" > "$CFG/bind.at" 2>/dev/null
 sh "$MODDIR/bin/mount.sh" bind 2>/dev/null
 
 echo "post_fs_data done $(date '+%m-%d %H:%M:%S')" > "$CFG/early.state" 2>/dev/null
