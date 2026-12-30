@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""极光开机动画帧生成器 v1.2.0（电影级炫酷重做）。
+"""极光开机动画帧生成器 v1.6.0（无缝修复 + 视觉升级）。
 
 纯代码确定性绘制，无外部素材、无联网、无随机源（相位只依赖帧序号），
 帧内容完全一致；PNG 编码字节依赖 Pillow 版本，发布以 CI 的 SHA256SUMS 为准。
@@ -10,6 +10,9 @@
 - 分层渲染：numpy 径向辉光底 → 低分辨率光效层（放大+模糊，辉光）
   → 全分辨率 HUD 细线层（清晰） → 逐字符字距淡入标题
 - 加性/屏幕混合，避免过曝；PNG 仍 RGB 24 位，zip 仍 ZIP_STORED
+- v1.6.0：所有循环相位严格为 2π 整数倍（首尾逐像素一致，由 check_safety.py 断言）；
+  提亮底色与中心辉光、收浅暗角；新增宽幅极光绸带、镜头色散环、透视网格地平线；
+  HUD 细线加粗到 2px、标题/副标题字号加大，放大到高分屏后更清晰醒目
 
 四套共用同一套电影级管线，配色与几何母题不同：
   aurora  极光核心：青蓝紫 / 双螺旋能量流 / 六边晶核 / 极光绸带
@@ -31,8 +34,8 @@ FPS = 30
 N_IN = 36      # part0 进场 1.2s
 N_LOOP = 60    # part1 无缝循环 2.0s
 
-FONT = ImageFont.load_default(size=26)
-FONT_SM = ImageFont.load_default(size=14)
+FONT = ImageFont.load_default(size=28)
+FONT_SM = ImageFont.load_default(size=16)
 TAU = 2.0 * math.pi
 
 # 主题调色（RGB 0..255）
@@ -76,7 +79,7 @@ def base(theme, ph, intro):
     xx = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
     p = ph * TAU
     wob = 0.5 + 0.5 * np.sin(p)
-    top = np.array(T['top'], dtype=np.float32) * (0.85 + 0.15 * wob)
+    top = np.array(T['top'], dtype=np.float32) * (0.92 + 0.18 * wob)
     bot = np.array(T['bot'], dtype=np.float32)
     a = np.zeros((H, W, 3), dtype=np.float32)
     for k in range(3):
@@ -85,14 +88,14 @@ def base(theme, ph, intro):
     cx, cy = 0.5, 0.44
     d2 = (xx - cx) ** 2 + (yy - cy) ** 2
     # 三层不同半径的中心辉光，轻柔，不引入噪点
-    for rad, amp, tint in [(0.16, 45, T['c1']), (0.065, 55, T['c2']), (0.018, 52, T['hot'])]:
+    for rad, amp, tint in [(0.16, 58, T['c1']), (0.065, 68, T['c2']), (0.018, 62, T['hot'])]:
         g = np.exp(-d2 / rad) * amp * (0.72 + 0.28 * np.sin(p))
         a += g[:, :, None] * np.array(tint, dtype=np.float32)[None, None, :] / 255.0
     # 斜向能量带（低频，PNG 友好）
-    a += (np.sin(yy * 7.0 + p + xx * 2.4) * 2.6)[:, :, None]
+    a += (np.sin(yy * 7.0 + p + xx * 2.4) * 3.4)[:, :, None]
     # 进场时整体压暗再抬起
     a *= (0.45 + 0.55 * intro)
-    v = 1.0 - 0.40 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
+    v = 1.0 - 0.32 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
     a *= v[:, :, None]
     return clamp8(a)
 
@@ -134,7 +137,7 @@ def glow_layer(theme, ph, intro):
             ang = a0 + p * 0.5
         else:
             rad = (0.16 + 0.30 * (0.5 + 0.5 * np.sin(a0 * 2 + p * spd))) * w
-            ang = a0 + p * spd * 0.35
+            ang = a0 + p * spd
         px = cx + np.cos(ang) * rad
         py = cy + np.sin(ang) * rad * 0.78
         col = [c1, c2, c3, hot][i % 4]
@@ -145,6 +148,16 @@ def glow_layer(theme, ph, intro):
         d.line([(px, py), (px + tx, py + ty)], fill=rgb(col, 0.22), width=1)
 
     if theme == 'aurora':
+        # 宽幅极光绸带：4 条低频弯曲色带，低亮度大面积铺陈（放大后依然醒目）
+        for k, col in enumerate([c1, c3, c2, hot]):
+            pts = []
+            for x in range(0, w + 4, 4):
+                u = x / w
+                y = cy - 62 + k * 34 + np.sin(u * 5.2 + p + k * 1.3) * 22 \
+                    + np.sin(u * 2.3 - p * 2 + k) * 12
+                pts.append((x, y))
+            for width, br in [(22, 0.055), (12, 0.10)]:
+                d.line(pts, fill=rgb(col, br * (0.4 + 0.6 * intro)), width=width)
         # 双螺旋能量流（上下缠绕，带辉光三重描边）
         for k, col in enumerate([c1, c2, c3]):
             pts = []
@@ -156,7 +169,7 @@ def glow_layer(theme, ph, intro):
             for width, br in [(9, 0.16), (5, 0.38), (2, 1.0)]:
                 d.line(pts, fill=rgb(col, br * (0.45 + 0.55 * intro)), width=width)
         # 六边晶核（旋转 + 双层）
-        ang = p * 0.5
+        ang = p
         r = (13 + 3 * np.sin(p * 2)) * (0.45 + 0.55 * intro)
         for scale, col, wid in [(1.7, c2, 2), (1.0, hot, 2), (0.5, c1, 1)]:
             poly = [(cx + np.cos(ang + j * TAU / 6) * r * scale,
@@ -189,7 +202,7 @@ def glow_layer(theme, ph, intro):
         for i in range(30):
             a0 = i * 2.399963
             sx = (0.5 + 0.47 * np.cos(a0 + np.sin(p) * 0.12)) * w
-            sy = ((i / 30.0 + ph * (1 + (i % 3) * 0.5)) % 1.0) * h
+            sy = ((i / 30.0 + ph * (1 + (i % 3))) % 1.0) * h
             d.line([(sx, sy), (sx - 2, sy - 8)], fill=rgb(c1, 0.32), width=1)
         # 底部心跳波形
         pts = [(x, h * 0.90 + np.sin(x / w * 18 + p * 2) * 3 * beat
@@ -202,7 +215,7 @@ def glow_layer(theme, ph, intro):
             pts = []
             for j in range(42):
                 u = j / 41.0
-                a1 = u * 4.2 + k * TAU / 3 + p * (1 if k % 2 == 0 else -1) * 0.5
+                a1 = u * 4.2 + k * TAU / 3 + p * (1 if k % 2 == 0 else -1)
                 r = (6 + u * 78) * (0.86 + 0.14 * np.sin(p * 2 + k))
                 pts.append((cx + np.cos(a1) * r, cy + np.sin(a1) * r * 0.72))
             for width, br in [(9, 0.13), (4, 0.34), (2, 0.95)]:
@@ -217,8 +230,8 @@ def glow_layer(theme, ph, intro):
         for i in range(46):
             a0 = i * 2.399963
             rad = (0.10 + 0.46 * ((i * 37 % 97) / 97.0)) * w
-            px = cx + np.cos(a0 + p * 0.25) * rad
-            py = cy + np.sin(a0 + p * 0.25) * rad * 0.78
+            px = cx + np.cos(a0 + p) * rad
+            py = cy + np.sin(a0 + p) * rad * 0.78
             br = 0.30 + 0.70 * (0.5 + 0.5 * np.sin(p * (1 + i % 3) + a0 * 4))
             col = [c1, c2, c3, hot][i % 4]
             rr = 0.8 + (i % 4) * 0.45
@@ -231,7 +244,7 @@ def glow_layer(theme, ph, intro):
     else:  # minimal / 新星
         # 射线星爆（24 道，长度随相位周期变化）
         for i in range(24):
-            a1 = i * TAU / 24 + p * 0.25
+            a1 = i * TAU / 24 + p
             ln = (26 + 20 * (0.5 + 0.5 * np.sin(p * 2 + i * 0.7))) * (0.5 + 0.5 * intro)
             d.line([(cx + np.cos(a1) * 16, cy + np.sin(a1) * 16),
                     (cx + np.cos(a1) * (16 + ln), cy + np.sin(a1) * (16 + ln))],
@@ -248,13 +261,19 @@ def glow_layer(theme, ph, intro):
 
     # ---- 共通：变形镜头炫光（水平长条 + 斜向光晕），随脉冲呼吸 ----
     flare = 0.45 + 0.55 * max(0.0, np.sin(p * 2))
-    for width, br in [(7, 0.10), (3, 0.22), (1, 0.85)]:
-        d.line([(0, cy), (w, cy)], fill=rgb(hot, br * flare * 0.5), width=width)
+    for width, br in [(7, 0.07), (3, 0.16), (1, 0.55)]:
+        d.line([(0, cy), (w, cy)], fill=rgb(c2, br * flare * 0.34), width=width)
     for k in range(3):
-        a1 = p * 0.5 + k * 2.1
+        a1 = p + k * 2.1
         ln = w * (0.28 + 0.12 * np.sin(p + k))
         x2, y2 = cx + np.cos(a1) * ln, cy + np.sin(a1) * ln * 0.32
         d.line([(cx, cy), (x2, y2)], fill=rgb([c1, c2, c3][k], 0.14 * flare), width=2)
+    # 色散边缘：c3/c2 双色偏移细环，制造镜头色差的高级感
+    er = 20 + 4 * flare
+    d.arc((cx - er - 3, cy - er - 3, cx + er - 1, cy + er - 1), 0, 360,
+          fill=rgb(c3, 0.22 * flare), width=1)
+    d.arc((cx - er + 1, cy - er + 1, cx + er + 3, cy + er + 3), 0, 360,
+          fill=rgb(c2, 0.22 * flare), width=1)
     # 高亮核心点
     cr = 3 + 2 * flare
     d.ellipse((cx - cr, cy - cr, cx + cr, cy + cr), fill=rgb(hot, 0.9))
@@ -262,7 +281,7 @@ def glow_layer(theme, ph, intro):
     return L.resize((W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(0.95))
 
 
-def hud_layer(theme, ph, intro):
+def hud_layer(theme, ph, intro, loop):
     """全分辨率清晰 HUD 细线层：刻度环、进度弧、角标、分隔线。"""
     T = TH[theme]
     L = Image.new('RGB', (W, H), (0, 0, 0))
@@ -273,12 +292,12 @@ def hud_layer(theme, ph, intro):
 
     # 外圈刻度环（旋转，整数倍周期）
     R = 116
-    d.arc((cx - R, cy - R, cx + R, cy + R), -90, -90 + 300, fill=rgb(c1, 0.30), width=1)
+    d.arc((cx - R, cy - R, cx + R, cy + R), -90, -90 + 300, fill=rgb(c1, 0.34), width=2)
     for i in range(36):
-        a1 = -np.pi / 2 + i * TAU / 36 + p * 0.25
+        a1 = -np.pi / 2 + i * TAU / 36 + p
         x1, y1 = cx + np.cos(a1) * R, cy + np.sin(a1) * R
         x2, y2 = cx + np.cos(a1) * (R + (7 if i % 3 == 0 else 3)), cy + np.sin(a1) * (R + (7 if i % 3 == 0 else 3))
-        d.line([(x1, y1), (x2, y2)], fill=rgb(c1, 0.30 if i % 3 else 0.6), width=1)
+        d.line([(x1, y1), (x2, y2)], fill=rgb(c1, 0.34 if i % 3 else 0.66), width=2)
     # 进度弧（循环扫描）
     sweep = (0.5 + 0.5 * np.sin(p - 1.0)) * 280
     d.arc((cx - R - 10, cy - R - 10, cx + R + 10, cy + R + 10),
@@ -286,16 +305,25 @@ def hud_layer(theme, ph, intro):
     # 四角科技角标
     m, s = 22, 14
     for X, Y, dx, dy in [(m, m, 1, 1), (W - m, m, -1, 1), (m, H - m, 1, -1), (W - m, H - m, -1, -1)]:
-        d.line([(X, Y), (X + dx * s, Y)], fill=rgb(c1, 0.35), width=1)
-        d.line([(X, Y), (X, Y + dy * s)], fill=rgb(c1, 0.35), width=1)
+        d.line([(X, Y), (X + dx * s, Y)], fill=rgb(c1, 0.40), width=2)
+        d.line([(X, Y), (X, Y + dy * s)], fill=rgb(c1, 0.40), width=2)
     # 底部进度条 + 数字刻度
     y = H - 128
-    d.line([(W * 0.22, y), (W * 0.78, y)], fill=rgb(c1, 0.22), width=1)
-    prog = (0.5 + 0.5 * np.sin(p - 0.6)) if intro >= 1 else intro
+    d.line([(W * 0.22, y), (W * 0.78, y)], fill=rgb(c1, 0.26), width=2)
+    prog = (0.5 + 0.5 * np.cos(p)) if loop else intro
     d.line([(W * 0.22, y), (W * (0.22 + 0.56 * prog), y)], fill=rgb(c2, 0.85), width=2)
     for i in range(9):
         x = W * (0.22 + 0.56 * i / 8)
-        d.line([(x, y - 3), (x, y + 3)], fill=rgb(c1, 0.30), width=1)
+        d.line([(x, y - 3), (x, y + 3)], fill=rgb(c1, 0.34), width=2)
+    # 底部透视网格地平线：收敛线 + 逐渐变密的水平线（科技纵深）
+    hy = H - 96
+    for k in range(-4, 5):
+        d.line([(W / 2 + k * 12, hy), (W / 2 + k * 58, H)], fill=rgb(c1, 0.12), width=1)
+    for j in range(1, 6):
+        q = j / 5.0
+        yy = hy + q * q * (H - hy)
+        d.line([(W / 2 - (0.06 + 0.44 * q) * W, yy), (W / 2 + (0.06 + 0.44 * q) * W, yy)],
+               fill=rgb(c2, 0.10 + 0.06 * q), width=1)
     return L
 
 
@@ -314,8 +342,8 @@ def label(theme, alpha):
         x += cw + 5
     sub = T['sub']
     sw = d.textlength(sub, font=FONT_SM)
-    d.text(((W - sw) / 2, 66), sub, font=FONT_SM, fill=rgb(T['txt'], a * 0.55))
-    d.line([(W * 0.30, 96), (W * 0.70, 96)], fill=rgb(T['txt'], a * 0.45), width=1)
+    d.text(((W - sw) / 2, 66), sub, font=FONT_SM, fill=rgb(T['txt'], a * 0.60))
+    d.line([(W * 0.30, 98), (W * 0.70, 98)], fill=rgb(T['txt'], a * 0.50), width=2)
     return L
 
 
@@ -330,7 +358,7 @@ def frame(theme, idx, total, loop):
         ph, intro = idx / max(1, total - 1), ease(idx / max(1, total - 1) * 1.8)
     a = np.asarray(base(theme, ph, intro), dtype=np.float32)
     a = screen(a, np.asarray(glow_layer(theme, ph, intro), dtype=np.float32))
-    a = screen(a, np.asarray(hud_layer(theme, ph, intro), dtype=np.float32))
+    a = screen(a, np.asarray(hud_layer(theme, ph, intro, loop), dtype=np.float32))
     # 进场光爆：开场的极短全屏渐亮，之后归零（不进入循环段）
     if not loop and idx < 8:
         flash = (1.0 - idx / 8.0) ** 2 * 42.0

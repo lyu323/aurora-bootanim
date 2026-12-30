@@ -28,22 +28,24 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - `bin/bootanim.sh` 预设白名单 `aurora|abyss|minimal|nebula`，路径硬编码；`revert` 写回备份或删除覆盖文件
 - `uninstall.sh` 只清理自身配置目录；系统分区从未被直接改写，模块移除即恢复
 - v1.3.0 起新增官方允许的 `service.sh`（late_start service，脚本无需 metamodule 即可工作）：
-  开机时设置 `debug.bootanimation.path` 指向模块内预设做兜底；`SOFTBOOT_GUARD=1`（默认）
-  时再以每 3 秒一次 `getprop` 的极轻循环监听软重启。v1.4.0 改为**双信号**
+  v1.5.0 起不再设置任何不存在的调试属性：安全模式/晚加载时补一次早期 bind，
+  `SOFTBOOT_GUARD=1`（默认）时再以每 3 秒一次 `getprop` 的极轻循环监听软重启。v1.4.0 改为**双信号**
   （zygote pid 变化 / `init.svc.zygote` 恢复）+ 25s 冷却防重复播放；三档
   `1` 常驻 / `2` 限时 10 分钟 / `0` 关闭（WebUI 可切），每 30s 写一次 `guard.state` 心跳。
-  关闭后 service.sh 只设一次属性即退出。无 `post-fs-data.sh`，不新增二进制、不联网、不写系统分区
-- `boot-completed.sh` 是官方标准模块文件：开机完成后补一次属性对齐并写 `boot.state`，非常驻
+  关闭后 service.sh 只做一次补挂即退出。早期 bind 在 `post-fs-data.sh`（见下），
+  不新增二进制、不联网、不写系统分区
+- `boot-completed.sh` 是官方标准模块文件：开机完成后只记录真实路径/bind 状态到 `boot.state`，非常驻
 - `icons/action.png` / `icons/webui.png` 由 `tools/gen_icons.py` 纯 PIL 绘制，对应
   `module.prop` 的官方可选 `actionIcon` / `webuiIcon` 字段；门禁校验 PNG 头与字段存在性
 - `action.sh`（管理器「执行」按钮）与 `webroot/index.html`（WebUI，使用官方 `ksu.exec`）
   只调用本模块 `bin/` 下白名单脚本；动作配置 `ACTION=` 取值受白名单约束
-  （`cycle` / `apply:*` / `preview:*` / `softboot:*` / `status`），预设名限定三套
+  （`cycle` / `apply:*` / `preview:*` / `softboot:*` / `status` / `diag` / `bind` / `unbind`），预设名限定四套
 - `bin/softboot.sh` 用户主动点击才执行：一次性后台任务等框架回来后播一次动画并退出，
-  非常驻服务；只写三个调试属性与 `ctl.restart zygote`
-- `bin/preview.sh`（= 独立 `tools/aurora-preview.sh`）走 AOSP 调试通道：
+  非常驻服务；只写 `service.bootanim.exit` / `ctl.start bootanim` 与 `ctl.restart zygote`
+- `bin/preview.sh`（= 独立 `tools/aurora-preview.sh`）走 AOSP 官方调试顺序：
   只把 zip 复制到 `/data/local/aurora_bootanim_preview.zip`（chmod 0644），
-  设置 `debug.bootanimation.path`、`ctl.start bootanim`、`service.bootanim.exit`；
+  `mount -o bind` 到探测出的真实动画路径，再 `service.bootanim.exit 0` →
+  `ctl.start bootanim`，播完 umount 一层并置 `exit 1`；
   `--softreboot` 追加 `ctl.restart zygote`（用户主动点击才执行）。
   不刷模块、不 remount、不改 `/system`、不需要永久 root，一次性临时授权即可
 - v1.4.1 新增 `bin/diag.sh`：纯只读诊断（getprop / pidof / 读自身配置与状态文件 +
@@ -79,5 +81,8 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - 安全模式 / late-load 下 `post-fs-data.sh` 不会执行，bind 不生效，诊断会明确提示。
 - 第一屏厂商 logo / splash 分区不在替换范围，属系统硬边界。
 - OTA 前必须卸载模块。SHA-256 只证明文件与本仓库 CI 构建一致，不等于安全审计结论。
+- v1.6.0 起 `check_safety.py` 会 import `tools/gen_frames.py` 用 numpy 数值验证
+  part1 循环无缝（端点差 <0.5、回环跳变不突兀）；这是构建期只读计算，
+  不影响模块内任何脚本与运行时行为。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

@@ -63,14 +63,16 @@ probe() {
 
 # 只 bind 到「真实存在」的目标文件，绝不新建文件、绝不 remount 分区
 bind_all() {
+  FORCE=${1:-0}
   [ -f "$ZIP" ] || { echo "源动画缺失：$ZIP" >&2; return 1; }
   [ -f "$STATE" ] || probe
   : > "$BOUND" 2>/dev/null
   n=0
   while read -r f; do
     [ -f "$f" ] || continue
-    # 已由 metamodule 挂上同一文件时跳过（避免重复叠加）
-    if [ "$(stat -c %s "$f" 2>/dev/null)" = "$(stat -c %s "$ZIP" 2>/dev/null)" ]; then
+    # 非强制时：已由 metamodule 挂上同一文件则跳过（避免重复叠加）。
+    # remount/apply 用 FORCE=1 强制重挂，避免 cp -f 换 inode 后 bind 仍指旧文件。
+    if [ "$FORCE" = "0" ] && [ "$(stat -c %s "$f" 2>/dev/null)" = "$(stat -c %s "$ZIP" 2>/dev/null)" ]; then
       echo "已与预设一致，跳过: $f" >&2
       continue
     fi
@@ -112,8 +114,8 @@ status() {
 
 case "$1" in
   probe) probe ;;
-  bind) bind_all ;;
+  bind) bind_all 0 ;;
   unbind) unbind_all ;;
-  remount) unbind_all; bind_all ;;
+  remount) unbind_all; bind_all 1 ;;
   status|*) status ;;
 esac

@@ -24,7 +24,7 @@ chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/bin/preview.sh" "$MODPATH/bin/sof
 sh "$MODPATH/bin/mount.sh" probe >/dev/null 2>&1
 [ -f "$CFG/action.conf" ] || printf 'ACTION=cycle\n' > "$CFG/action.conf" 2>/dev/null
 
-ui_print " 极光开机动画 AuroraBootAnim v1.5.0"
+ui_print " 极光开机动画 AuroraBootAnim v1.6.0"
 ui_print " - 360x800 / 30fps，96 帧/套，ZIP 为存储模式"
 ui_print " - post-fs-data 早期 bind 覆盖真实路径（不依赖 metamodule）"
 ui_print " - 探测到 $(wc -l < "$CFG/paths.state" 2>/dev/null || echo 0) 个候选动画路径，见 WebUI 诊断"

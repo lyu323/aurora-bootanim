@@ -18,7 +18,7 @@ echo "guard_heartbeat=$([ -f "$CFG/guard.state" ] && cat "$CFG/guard.state" || e
 echo "boot_state=$([ -f "$CFG/boot.state" ] && cat "$CFG/boot.state" | tr '\n' ' ' || echo 无)"
 echo "systemless_override=$([ -f "$MOD/system/media/bootanimation.zip" ] && wc -c < "$MOD/system/media/bootanimation.zip" || echo 缺失)"
 echo "system_file=$([ -f /system/media/bootanimation.zip ] && wc -c < /system/media/bootanimation.zip || echo 不存在)"
-echo "debug_path=$(getprop debug.bootanimation.path 2>/dev/null)"
+echo "legacy_prop=$(getprop debug.bootanimation.path 2>/dev/null)（AOSP 无此属性，应为旧版残留空值）"
 echo "bootanim_svc=$(getprop init.svc.bootanim 2>/dev/null)"
 echo "zygote_svc=$(getprop init.svc.zygote 2>/dev/null)"
 echo "zygote_pid=$(pidof zygote64 zygote 2>/dev/null | tr ' ' ',')"
@@ -28,7 +28,9 @@ echo "detected_paths=$([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.st
 echo "bound_paths=$([ -f "$CFG/bind.state" ] && tr '\n' ' ' < "$CFG/bind.state" || echo 无)"
 echo "bound_count=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)"
 echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
-echo "bootanim_strings=$(strings /system/bin/bootanimation 2>/dev/null | grep -oE '/[a-zA-Z0-9_./-]*bootanimation[^ ]*\.zip' | sort -u | tr '\n' ' ')"
+BB=/data/adb/ksu/bin/busybox
+[ -x "$BB" ] || BB=''
+echo "bootanim_strings=$(${BB:+$BB }strings /system/bin/bootanimation 2>/dev/null | grep -oE '/[a-zA-Z0-9_./-]*bootanimation[^ ]*\.zip' | sort -u | tr '\n' ' ')"
 echo "=== 判定 ==="
 N=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)
 if [ "$N" -gt 0 ] 2>/dev/null; then

@@ -42,20 +42,21 @@ system/media/bootanimation.zip       安装即生效的 systemless 覆盖文件
         （status / verify / revert / preview / list 亦可）。
 更新检查：module.prop 配了 updateJson，管理器会自动显示「更新」按钮。
 
-【为什么之前开机/软重启还是原厂动画】
+【为什么之前开机/软重启还是原厂动画】（详见末尾「v1.5.0 为什么之前刷了没效果」）
 第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了；
-本模块只换第二屏 bootanimation。KSU 3.x 的 system/ 挂载依赖 metamodule，
-没装时 systemless 覆盖不生效 → service.sh 用 AOSP 调试属性
-debug.bootanimation.path 指向模块内预设做兜底，boot-completed.sh 再补一次，无需 metamodule。
+本模块只换第二屏 bootanimation。真因是 AOSP 没有 debug.bootanimation.path、
+service.sh 时机太晚、KSU 3.x 的 system/ 挂载依赖 metamodule 三条叠加。
+现在的生效通道是 post-fs-data.sh 的早期 bind（见末尾）。
+
 软重启（ctl.restart zygote）不重走开机流程，bootanim 不会自动拉起 →
-service.sh 的双信号守护（zygote pid 变化 / init.svc.zygote 恢复）检测后手动
-ctl.start bootanim 播一次，带 25s 冷却防重复；也可主动执行 bin/softboot.sh
+service.sh 的双信号守护（zygote pid 变化 / init.svc.zygote 恢复）检测后
+走 preview.sh 播一次，带 25s 冷却防重复；也可主动执行 bin/softboot.sh
 或在 WebUI 点「软重启并播放」。守护三档：
   SOFTBOOT_GUARD=1 常驻（默认）/ 2 限时开机后10分钟 / 0 关闭（WebUI 可切）
 心跳写 /data/adb/aurora_bootanim/guard.state，WebUI「一键诊断」会读。
 
 【刷完】
-重启设备生效。KernelSU 3.x 需 metamodule 才挂 system/，但本版有调试属性兜底。
+重启设备生效。KernelSU 3.x 需 metamodule 才挂 system/，但本版靠早期 bind 不依赖它。
 若厂商 ROM 有系统校验，可用临时 root 即时预览通道：
   sh /data/adb/modules/aurora_bootanim/bin/preview.sh nebula 5
 只替换第二屏开机动画，不动第一屏 splash、不刷 boot、不改系统分区。
@@ -66,7 +67,7 @@ OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块�
 （GitHub 仓库单文件上限 100MB，故拆分）。KSU 管理器请刷 FLASH-THIS-*.zip，
 不要刷 MAGISK-ONLY 包；全集包 NOT-A-MODULE-*-bundle.zip 只是取文件用，任何管理器都不要刷。
 
-【v1.5.0 为什么之前刷了没效果 / 现在怎么生效】
+【v1.6.0 为什么之前刷了没效果 / 现在怎么生效】
 AOSP 的 bootanimation 没有 debug.bootanimation.path 属性，它按
 /apex > /product > /oem > /system 的固定顺序读第一个存在的 bootanimation.zip；
 而且 bootanim 在 SurfaceFlinger 之后、Zygote 之前就被拉起，late_start 的 service.sh

@@ -1,9 +1,9 @@
 id=aurora_bootanim
 name=极光开机动画 AuroraBootAnim
-version=v1.5.0
-versionCode=150
+version=v1.6.0
+versionCode=160
 author=lyu323
-description=4 套自制 360x800/30fps 炫酷动画；post-fs-data 早期 bind 真实动画路径（不依赖 metamodule）、执行/WebUI 切换与更新检查、软重启守护；写前备份原动画、随时切换还原
+description=4 套自制 360x800/30fps 无缝炫酷动画（循环逐帧连续）；post-fs-data 早期 bind 真实动画路径（不依赖 metamodule）、执行/WebUI 切换与更新检查、软重启守护；写前备份原动画、随时切换还原
 actionIcon=icons/action.png
 webuiIcon=icons/webui.png
 updateJson=https://raw.githubusercontent.com/lyu323/aurora-bootanim/main/update.json

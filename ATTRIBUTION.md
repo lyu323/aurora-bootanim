@@ -15,6 +15,8 @@
 - Android 12 开机动画定制指南：`bootanimation` 是 init 启动的 native 进程，
   **zip 必须用 `zip -0` 存储模式**，PNG 尺寸须与 desc.txt 一致，帧名连续；
   `debug.bootanimation.path` 与 `ctl.start bootanim` 可做免重启预览。
+  （v1.5.0 核实：该属性在 AOSP 源码中并不存在，曾据此设计的主通道已改为
+  `post-fs-data` 阶段的 `mount -o bind` + `service.bootanim.exit 0`，参见文末小节。）
 - 野火 Android 动画文档同样强调无压缩 zip、desc.txt 用 LF、避免多余空行与文件。
 
 ## 临时 root / 软重启即时预览通道

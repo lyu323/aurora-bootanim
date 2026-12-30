@@ -63,6 +63,23 @@ for p in PRESETS:
                 bad(im.size != (W, H), '%s 尺寸与 desc.txt 不符: %s' % (p, n))
     except ImportError:
         pass
+    # v1.6.0 循环无缝数值验证：与内部相邻帧差异同量级，且相位端点(ph=1)与 ph=0 逐像素一致
+    try:
+        import numpy as _np
+        sys.path.insert(0, os.path.join(root, 'tools'))
+        import gen_frames as _gf
+        _theme = p
+        _f = lambda i: _np.asarray(_gf.frame(_theme, i, _gf.N_LOOP, True), dtype=_np.float32)
+        f0, f58, f59, f60 = _f(0), _f(58), _f(59), _f(60)
+        d_phase = _np.abs(f0 - f60).mean()
+        d_jump = _np.abs(f59 - f0).mean()
+        d_inner = _np.abs(f59 - f58).mean()
+        bad(d_phase > 0.5, '%s 循环相位非 2π 整数倍（端点差 %.2f）' % (p, d_phase))
+        bad(d_jump > d_inner * 1.8 + 1.0,
+            '%s 循环回环跳变突兀（%.2f vs 内部 %.2f）' % (p, d_jump, d_inner))
+        print('  %-8s 无缝: 端点差 %.3f, 回环/相邻 %.2f' % (p, d_phase, d_jump / max(.01, d_inner)))
+    except ImportError:
+        pass
     print('bootanimation %-8s: %d 帧, %dx%d @ %dfps, STORED, %.2f MB' %
           (p, sum(len(v) for v in frames.values()), W, H, FPS, os.path.getsize(f) / 1048576))
 
@@ -115,7 +132,15 @@ for pat in ['setenforce', 'resetprop', 'mount -o rw,remount', 'rm -rf /system',
 bad('bootanimation.zip' not in blob, '模块未引用 bootanimation.zip')
 # 临时 root / 软重启即时预览能力必须在包内（AOSP 标准调试通道）
 bad('ctl.start bootanim' not in blob, '模块缺少 ctl.start bootanim 即时预览通道')
-bad('debug.bootanimation.path' not in blob, '模块缺少 debug.bootanimation.path 调试通道')
+# AOSP 无 debug.bootanimation.path：只禁止脚本把它当执行通道，说明文档里出现是允许的
+for _s in ['bin/preview.sh', 'bin/mount.sh', 'service.sh', 'post-fs-data.sh', 'action.sh',
+           'bin/bootanim.sh', 'bin/softboot.sh', 'boot-completed.sh']:
+    _code = '\n'.join(l for l in m.read(_s).decode('utf-8', 'ignore').split('\n')
+                       if not l.lstrip().startswith('#'))
+    # 允许「清空残留属性」的兼容写法，禁止把它当执行通道赋值
+    _code = _code.replace("setprop debug.bootanimation.path ''", '')
+    bad('setprop debug.bootanimation.path' in _code,
+        '脚本仍依赖 AOSP 不存在的 debug.bootanimation.path: ' + _s)
 bad('ctl.restart zygote' not in blob, '模块缺少软重启支持')
 bad(b'ctl.start bootanim' not in dex, 'APK dex 缺少即时预览能力')
 # 管理器原生能力（执行 / WebUI / 更新 / 软重启）
