@@ -102,5 +102,15 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   自己的 overlay。`preview.sh` 用 `trap` 保证异常退出也收尾。
   `customize.sh` 覆盖安装时强制 `SOFTBOOT_GUARD=0` 并清理旧状态。
   门禁对以上各点、以及「守护不得含 zygote 抖动判定」均有断言。
+- v2.0.0 官方禁播开关与回填：`post-fs-data.sh` 在开机动画前置
+  `debug.sf.nobootanimation 0` 并拆 `restore.bound` 层；`release.sh` 开机完成后置
+  `debug.sf.nobootanimation 1`，并用 `$CFG/backup/bootanimation.zip` 对"拆完 bind 后
+  仍等于自研包大小"的真实路径 bind 一层原厂文件（记 `restore.bound`）。
+  回填只在安装期备份存在时发生，且只针对 `paths.state` 探测出的真实文件；
+  二次巡检仅在本次确实存在本模块 bind 层时才动，绝不碰系统自己的 overlay。
+  `service.sh` 常驻低频看门（30s 一次、`watchdog=on`）在 bootanim 未运行时复位
+  两个标志；`preview.sh` / 独立预览脚本播放前临时置 0、`stop()` 置回 1。
+  `uninstall.sh` 与 `customize.sh` 拆回填层并复位开关 0。
+  门禁对以上各点均有断言。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

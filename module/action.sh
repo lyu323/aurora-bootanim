@@ -33,7 +33,7 @@ ACT=$(grep -E '^ACTION=' "$ACONF" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d
 CMD=${ACT%%:*}; ARG=${ACT#*:}; [ "$ARG" = "$ACT" ] && ARG=''
 
 echo "=========================================="
-echo " 极光开机动画 AuroraBootAnim v1.9.0"
+echo " 极光开机动画 AuroraBootAnim v2.0.0"
 echo " 执行动作：$ACT"
 echo "=========================================="
 case "$CMD" in

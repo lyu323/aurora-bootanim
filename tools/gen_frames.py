@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""极光开机动画帧生成器 v1.9.0（轻量化 + 辉光精致化：更流畅、更炫酷、不掉帧）。
+"""极光开机动画帧生成器 v2.0.0（轻量化 + 电影感：更流畅、更炫酷精致、不掉帧）。
 
 纯代码确定性绘制，无外部素材、无联网、无随机源（相位只依赖帧序号），
 帧内容完全一致；PNG 编码字节依赖 Pillow 版本，发布以 CI 的 SHA256SUMS 为准。
@@ -24,6 +24,9 @@ v1.8.0 卡顿根因与修复（可量化）：
   v1.9.0 精致化（全部低频，仍严守轻量护栏）：中心辉光提亮、暗角收浅、
   几何母题加双层柔光与更粗描边、四角角标随进场依次亮起、标题下沿微光带、
   主题色相缓慢呼吸；运动仍 1 圈/循环、呼吸幅度 0.10，帧间差不变量级。
+  v2.0.0 电影感：大面积主题色「扫光带」缓慢上下巡游、上下边缘光晕、
+  徽标外圈 12 刻度环、进度条端点光点、眉标题排版、进场光爆染主题色；
+  全部低频大面积，仍整数倍相位，单帧体积与帧间差保持同量级。
 
 四套共用同一套电影级管线，配色与几何母题不同：
   aurora  极光核心：青蓝紫 / 六边晶核 / 极光绸带
@@ -113,6 +116,14 @@ def base(theme, ph, intro):
         g = np.exp(-d2 / rad) * amp * w * 3.0 * (0.90 + 0.10 * np.sin(p))
         a += g[:, :, None] * np.array(tint, dtype=np.float32)[None, None, :] / 255.0
     a *= (0.55 + 0.45 * intro)
+    # v2.0.0 主题色扫光带：一条大面积极缓正弦带，1 圈/循环巡游（整数倍相位）
+    band_y = 0.30 + 0.40 * (0.5 + 0.5 * np.sin(p))
+    band = np.exp(-((yy - band_y) ** 2) / 0.022)
+    sweep = band * (16 + 6 * np.sin(p * 2))
+    a += sweep[:, :, None] * (np.array(T['c2'], dtype=np.float32)[None, None, :] / 255.0)
+    # 上下边缘光晕，压住纯黑边界、让画面有"画框"感
+    edge = (np.exp(-(yy ** 2) / 0.006) + np.exp(-((1 - yy) ** 2) / 0.006)) * 9
+    a += edge[:, :, None] * (np.array(T['c1'], dtype=np.float32)[None, None, :] / 255.0)
     v = 1.0 - 0.26 * ((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2.2
     a *= v[:, :, None]
     return clamp8(quant(a))
@@ -133,8 +144,14 @@ def glow_layer(theme, ph, intro):
     if burst > 0.01:
         r = (22 + 110 * (1 - intro)) if intro < 1 else (30 + 5 * np.sin(p * 2))
         for i in range(4, 0, -1):
+            # 内层热白、外层染主题色，光爆不再是一团白
+            col = hot if i <= 2 else c2
             d.ellipse((cx - r * i / 4, cy - r * i / 4, cx + r * i / 4, cy + r * i / 4),
-                      fill=rgb(hot, 0.09 * burst * (5 - i)))
+                      fill=rgb(col, 0.10 * burst * (5 - i)))
+    # v2.0.0 外圈大光环：低频、缓慢呼吸，给徽标一圈"场"
+    halo = 84 + 6 * np.sin(p * 2)
+    d.ellipse((cx - halo, cy - halo, cx + halo, cy + halo),
+              outline=rgb(c1, 0.10 + 0.04 * (0.5 + 0.5 * np.sin(p))), width=6)
 
     # 共通：两道缓慢扩张的柔光冲击环（整数倍周期，首尾无缝）
     for k in range(2):
@@ -252,6 +269,15 @@ def hud_layer(theme, ph, intro, loop):
         leng = 8 if i % 3 == 0 else 4
         x2, y2 = cx + np.cos(a1) * (R + leng), cy + np.sin(a1) * (R + leng)
         d.line([(x1, y1), (x2, y2)], fill=rgb(c1, 0.66 if i % 3 == 0 else 0.32), width=2)
+    # v2.0.0 外圈 12 刻度环：比内圈更稀疏、更淡，形成双层机械感
+    R2 = R + 28
+    d.arc((cx - R2, cy - R2, cx + R2, cy + R2), -90, -90 + 300 * intro,
+          fill=rgb(c2, 0.20), width=2)
+    for i in range(12):
+        a2 = -np.pi / 2 + i * TAU / 12 - p * 0.5
+        x1, y1 = cx + np.cos(a2) * R2, cy + np.sin(a2) * R2
+        x2, y2 = cx + np.cos(a2) * (R2 + 6), cy + np.sin(a2) * (R2 + 6)
+        d.line([(x1, y1), (x2, y2)], fill=rgb(c2, 0.30), width=2)
     # 进度弧：循环扫描（整数倍周期）
     s = (0.5 + 0.5 * np.sin(p - 1.0)) * 260
     d.arc((cx - R - 12, cy - R - 12, cx + R + 12, cy + R + 12),
@@ -273,6 +299,9 @@ def hud_layer(theme, ph, intro, loop):
     prog = (0.5 + 0.5 * np.cos(p)) if loop else intro
     d.line([(W * 0.24, y), (W * 0.76, y)], fill=rgb(c1, 0.24), width=2)
     d.line([(W * 0.24, y), (W * (0.24 + 0.52 * prog), y)], fill=rgb(c2, 0.85), width=3)
+    # 端点光点（随进度走，整数倍相位，循环首尾一致）
+    ex = W * (0.24 + 0.52 * prog)
+    d.ellipse((ex - 3, y - 3, ex + 3, y + 3), fill=rgb(T['hot'], 0.85))
     for i in range(7):
         x = W * (0.24 + 0.52 * i / 6)
         d.line([(x, y - 4), (x, y + 4)], fill=rgb(c1, 0.34), width=2)
@@ -293,6 +322,10 @@ def label(theme, alpha):
         if ch != ' ':
             d.text((x, 18), ch, font=FONT, fill=col)
         x += cw + 5
+    # v2.0.0 眉标题：主标题上方一行极淡小字，排版更精致（循环段恒定）
+    brow = 'A U R O R A   B O O T   S Y S T E M'
+    bw = d.textlength(brow, font=FONT_SM)
+    d.text(((W - bw) / 2, 2), brow, font=FONT_SM, fill=rgb(T['txt'], a * 0.30))
     sub = T['sub']
     sw = d.textlength(sub, font=FONT_SM)
     d.text(((W - sw) / 2, 68), sub, font=FONT_SM, fill=rgb(T['txt'], a * 0.60))
@@ -321,7 +354,7 @@ def frame(theme, idx, total, loop):
     y0 = H - 170
     a[y0:y0 + 160, :, :] = screen(a[y0:y0 + 160, :, :], lb)
     # 最终量化：抹掉屏幕混合产生的大量独立色阶，PNG 体积再降一截
-    return Image.fromarray(clamp8(quant(a, 4)), 'RGB')
+    return Image.fromarray(clamp8(quant(a, 5)), 'RGB')
 
 
 def build(theme, out):

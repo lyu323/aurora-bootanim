@@ -29,6 +29,8 @@ echo "bound_paths=$([ -f "$CFG/bind.state" ] && tr '\n' ' ' < "$CFG/bind.state" 
 echo "bound_count=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)"
 echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
 echo "exit_flag=$(getprop service.bootanim.exit 2>/dev/null)"
+echo "nobootanimation=$(getprop debug.sf.nobootanimation 2>/dev/null)（1=开机后禁播，正常）"
+echo "restore_layers=$([ -f "$CFG/restore.bound" ] && wc -l < "$CFG/restore.bound" || echo 0)"
 echo "preview_lock=$([ -d "$CFG/preview.lock" ] && echo 占用中 || echo 空闲)"
 echo "release_state=$([ -f "$CFG/release.state" ] && tr '\n' ' ' < "$CFG/release.state" || echo 未收尾)"
 echo "bind_at=$([ -f "$CFG/bind.at" ] && cat "$CFG/bind.at" || echo 未记录)"
@@ -41,12 +43,17 @@ N=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)
 if [ "$N" -gt 0 ] 2>/dev/null; then
   echo "✔ 早期 bind 已覆盖 $N 个真实路径 —— 下次开机应显示自研动画"
   echo "  开机完成后 boot-completed.sh 会释放，避免亮屏/解锁误显示"
-elif [ "$(getprop service.bootanim.exit 2>/dev/null)" = "0" ]; then
+elif [ "$(getprop debug.sf.nobootanimation 2>/dev/null)" != "1" ]; then
+  echo "⚠ 官方禁播开关未置 1：亮屏/解锁被拉起 bootanim 可能再播一次"
+  echo "  处理：WebUI 点「立即收尾」，或 sh bin/release.sh（幂等，不重启）"
+fi
+if [ "$(getprop service.bootanim.exit 2>/dev/null)" = "0" ]; then
   echo "⚠ 退出标志仍为 0：可能被旧版 preview 残留或 ROM 属性触发器改写"
   echo "  处理：WebUI 点「立即收尾」，或 sh bin/release.sh（幂等，不重启）"
 fi
 if [ -f "$CFG/release.state" ]; then
   echo "✔ 统一收尾已执行（service.sh 跨 KSU/Magisk 通用，不依赖 boot-completed.sh）"
+  echo "✔ 低频保险看门常驻（默认守护关闭时也运行，30s 巡检两个标志）"
 fi
 if [ -f "$CFG/boot.state" ] && grep -q '^bind_released_at=' "$CFG/boot.state" 2>/dev/null; then
   echo "✔ 开机后 bind 已按预期释放（防亮屏/解锁误显示），下次完整开机自动重挂"

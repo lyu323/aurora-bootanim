@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 极光开机动画 · 独立临时 root / 软重启即时预览（未刷模块也能用）
 #
-# v1.9.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
+# v2.0.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
 #  AOSP bootanimation 按固定顺序读 /apex > /product > /oem > /system 下第一个存在的
 #  bootanimation.zip；且 service.bootanim.exit=1 会让手动拉起的动画立刻退出。
 #  正确顺序（AOSP FORMAT.md）：bind 到真实路径 → service.bootanim.exit 0 → ctl.start bootanim
@@ -59,6 +59,7 @@ unbind_tmp() {
 stop() {
   trap - 0 INT TERM 2>/dev/null
   setprop service.bootanim.exit 1 2>/dev/null
+  setprop debug.sf.nobootanimation 1 2>/dev/null
   unbind_tmp
   rmdir "$LOCK" 2>/dev/null
   log "已停止动画并解除预览 bind，退出标志已复位"
@@ -110,6 +111,7 @@ done
 
 # AOSP 官方调试顺序：先清退出标志，再拉起服务
 setprop service.bootanim.exit 0 2>/dev/null
+setprop debug.sf.nobootanimation 0 2>/dev/null
 setprop ctl.start bootanim 2>/dev/null
 log "已触发播放（${SECS}s）：bind 到 $(wc -l < "$BOUND" 2>/dev/null) 个真实路径"
 

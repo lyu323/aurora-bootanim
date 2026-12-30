@@ -1,6 +1,9 @@
 #!/system/bin/sh
 # 极光开机动画 · 临时 root / 软重启即时预览
 #
+# v2.0.0：release.sh 开机后会置 debug.sf.nobootanimation=1（AOSP 官方禁播开关），
+#   主动预览必须临时放开为 0，否则 ctl.start bootanim 直接退出；播完 stop() 置回 1。
+#
 # v1.9.0：加 trap 兜底。旧版若脚本在 sleep 期间被杀（强制停止 / 进程回收），
 #   service.bootanim.exit=0 与一层 bind 会残留 —— 之后任何一次亮屏/解锁
 #   拉起 bootanim 都会循环播放不退出，即「莫名其妙显示动画」的另一真因。
@@ -75,13 +78,16 @@ stop() {
   setprop service.bootanim.exit 1 2>/dev/null
   unbind_tmp
   [ -f "$MOD/bin/release.sh" ] && sh "$MOD/bin/release.sh" >/dev/null 2>&1
+  # 收尾会把 nobootanimation 置 1，这里再确认一次（无 release.sh 的独立场景）
+  setprop debug.sf.nobootanimation 1 2>/dev/null
   rmdir "$LOCK" 2>/dev/null
-  log "已停止动画并解除全部 bind，退出标志已复位"
+  log "已停止动画并解除全部 bind，禁播开关已置回 1"
 }
 
 status() {
   echo "AuroraPreview status"
   echo "  service.bootanim.exit = $(getprop service.bootanim.exit 2>/dev/null)"
+  echo "  debug.sf.nobootanimation = $(getprop debug.sf.nobootanimation 2>/dev/null)"
   echo "  init.svc.bootanim     = $(getprop init.svc.bootanim 2>/dev/null)"
   echo "  预览 bind 路径        = $([ -f "$PBOUND" ] && tr '\n' ' ' < "$PBOUND" || echo 无)"
   echo "  探测到的真实路径      = $([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.state" || echo 未探测)"
@@ -123,8 +129,9 @@ chmod 0644 "$TMP" 2>/dev/null
 unbind_tmp
 bind_tmp
 
-# AOSP 官方调试顺序：先清退出标志，再拉起服务
+# AOSP 官方调试顺序：先清退出标志，再放开禁播开关，最后拉起服务
 setprop service.bootanim.exit 0 2>/dev/null
+setprop debug.sf.nobootanimation 0 2>/dev/null
 setprop ctl.start bootanim 2>/dev/null
 log "已触发播放（${SECS}s）：bind 到 $(wc -l < "$PBOUND" 2>/dev/null) 个真实路径"
 

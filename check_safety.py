@@ -216,6 +216,23 @@ for _f in ['boot-completed.sh', 'uninstall.sh']:
         _f + ' 未复用统一收尾')
 bad('bind.at' not in m.read('post-fs-data.sh').decode('utf-8','ignore'),
     '开机早期未记录覆盖起始时间（诊断无法确认暴露窗口）')
+# v2.0.0：官方禁播开关 + 原厂回填 + 常驻看门
+_rel2 = m.read('bin/release.sh').decode('utf-8','ignore')
+bad('debug.sf.nobootanimation 1' not in _rel2, '统一收尾未置 AOSP 官方禁播开关')
+bad('restore.bound' not in _rel2, '统一收尾未回填原厂（metamodule overlay 会继续显示）')
+bad('backup/bootanimation.zip' not in _rel2, '原厂回填未使用安装期备份')
+_pf2 = m.read('post-fs-data.sh').decode('utf-8','ignore')
+bad('debug.sf.nobootanimation 0' not in _pf2, '开机前未复位禁播开关')
+bad('restore.bound' not in _pf2, '开机前未拆原厂回填层')
+_pv2 = m.read('bin/preview.sh').decode('utf-8','ignore')
+bad('debug.sf.nobootanimation 0' not in _pv2 or 'debug.sf.nobootanimation 1' not in _pv2,
+    '预览未临时放开并置回禁播开关')
+bad('watchdog=on' not in _sv2, '默认守护关闭时常驻看门缺失（v1.9 的真实漏洞）')
+bad('debug.sf.nobootanimation 1' not in _sv2, '看门未巡检禁播开关')
+bad('nobootanimation=' not in m.read('bin/diag.sh').decode('utf-8','ignore'),
+    '诊断未展示禁播开关状态')
+bad('restore_layers=' not in m.read('bin/diag.sh').decode('utf-8','ignore'),
+    '诊断未展示原厂回填层数')
 bad('boot-completed.sh' not in mn, '模块缺少 boot-completed.sh 官方开机完成钩子')
 bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv, '守护缺少完整软重启周期状态机')
 bad('guard.state' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态')

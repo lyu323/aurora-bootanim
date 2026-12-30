@@ -1,28 +1,35 @@
 #!/system/bin/sh
-# 极光开机动画 · 统一收尾（v1.9.0 核心：把覆盖窗口压到最短）
+# 极光开机动画 · 统一收尾 v2.0.0（只在开机播一次的系统级保证）
 #
-# 为什么需要独立脚本：
-#   v1.7/v1.8 把「释放 bind + 复位退出标志」只放在 KernelSU 专有的
-#   boot-completed.sh 里。Magisk / APatch 没有这个官方钩子（它们的模块规范只有
-#   post-fs-data.sh / service.sh），刷 MAGISK-ONLY 包时该钩子永远不执行，
-#   开机早期的 bind 就一直挂着 → 亮屏、解锁、SurfaceFlinger 重启时系统再次
-#   ctl.start bootanim，又把自研动画播一遍，即「莫名其妙显示动画」。
-#   另外 preview.sh 若异常被杀会残留 service.bootanim.exit=0 与一层 bind，
-#   之后任何一次 bootanim 拉起都会循环不停。
+# v2.0.0 新发现的三处漏洞（v1.9 没兜住）：
+#   A) 守护默认关闭（SOFTBOOT_GUARD=0）时 service.sh 直接 exit 0，所谓
+#      「持续看门」根本没跑；service.bootanim.exit 被 ROM 属性触发器改回 0
+#      也不会有人复位。
+#   B) 只拆了 bind 层，没处理 **metamodule / systemless overlay**：安装期铺在
+#      $MOD/system/media/bootanimation.zip 的文件会被 Hybrid Mount 等挂到真实
+#      路径上，这个挂载开机后一直存在、不受 bind.state 管 → 亮屏/解锁被
+#      ctl.start bootanim 时读到的仍是自研包。
+#   C) 厂商私有 bootanimation 实现未必读 service.bootanim.exit，单纯复位标志
+#      不足以阻止「又播一遍」。
 #
-# 本脚本由 service.sh（跨 KSU/Magisk/APatch 通用）、boot-completed.sh（KSU 更早
-#   触发，双保险）、uninstall.sh 共同调用，做同一套幂等收尾：
-#     ① 拆掉预览层 bind 与开机层 bind（按各自状态文件，顺序无所谓，umount 到干净）
-#     ② 清残留 preview.lock
-#     ③ service.bootanim.exit 复位 1（AOSP checkExit 的退出标志）
-#     ④ 写 release.state，记录覆盖暴露时长
+# 现在的三层保证（全部幂等、可逆）：
+#   ① 官方开关：debug.sf.nobootanimation=1（AOSP bootanimation_main.cpp 读取，
+#      置 1 后任何 ctl.start bootanim 直接退出）。开机前由 post-fs-data.sh 置 0
+#      保证开机那次能播，开机完成后这里置 1，之后亮屏/解锁一律不播。
+#      preview.sh / softboot.sh 主动播放前临时置 0、播完置回 1。
+#   ② 原厂回填：若真实路径当前内容仍是自研包（bind 残留或 metamodule overlay），
+#      用安装期备份的原厂 zip 再 bind 一层盖住，记 restore.bound；
+#      下次开机 post-fs-data.sh 先拆这一层再挂自研包。私有实现不认属性也会读到原厂。
+#   ③ 拆预览层/开机层/二次巡检、清锁、service.bootanim.exit=1 全部保留。
 #
-# 幂等、非常驻、不循环、联网/系统分区/SELinux 一律不碰。
+# 由 service.sh（跨 KSU/Magisk/APatch）、boot-completed.sh（KSU 加速）、
+# uninstall.sh 共同调用。不联网、不写系统分区、不改 SELinux/温控。
 set +e
 MOD=${0%/bin/release.sh}
 case "$MOD" in /data/adb/modules/*) ;; *) MOD=/data/adb/modules/aurora_bootanim ;; esac
 CFG=/data/adb/aurora_bootanim
 mkdir -p "$CFG" 2>/dev/null
+
 # 记录本次是否真的存在本模块的 bind 层（清零前取样，供二次巡检门控）
 HAD_LAYERS=0
 [ -s "$CFG/bind.state" ] && HAD_LAYERS=1
@@ -30,8 +37,10 @@ HAD_LAYERS=0
 N=$(cat "$CFG/bind.count" 2>/dev/null)
 [ "${N:-0}" -gt 0 ] 2>/dev/null && HAD_LAYERS=1
 
-# ① 预览层：先置退出标志，让正在播的 bootanim 立刻收到 checkExit
+# ① 先让正在播的 bootanim 立刻 checkExit，再置官方禁播开关
 setprop service.bootanim.exit 1 2>/dev/null
+setprop debug.sf.nobootanimation 1 2>/dev/null
+
 if [ -f "$CFG/preview.bound" ]; then
   while read -r f; do
     [ -n "$f" ] || continue
@@ -44,9 +53,7 @@ rmdir "$CFG/preview.lock" 2>/dev/null
 # ② 开机层：mount.sh unbind 会拆 bind.state 里每一条并归零 bind.count
 [ -f "$MOD/bin/mount.sh" ] && sh "$MOD/bin/mount.sh" unbind >/dev/null 2>&1
 
-# ③ 二次巡检：仅当本次确实存在本模块的 bind 层时才做。
-#    若某层没被记进状态文件，目标文件大小仍等于自研包，再 umount 一次；
-#    无本模块覆盖时绝不碰任何挂载（避免误拆系统自己的 overlay）。
+# ③ 二次巡检：仅当本次确实存在本模块的 bind 层时才做，避免误拆系统 overlay
 SZ=$(stat -c %s "$MOD/system/media/bootanimation.zip" 2>/dev/null || echo 0)
 if [ "$HAD_LAYERS" = "1" ] && [ "$SZ" -gt 0 ] && [ -f "$CFG/paths.state" ]; then
   while read -r f; do
@@ -55,16 +62,36 @@ if [ "$HAD_LAYERS" = "1" ] && [ "$SZ" -gt 0 ] && [ -f "$CFG/paths.state" ]; then
   done < "$CFG/paths.state"
 fi
 
-# ④ 再复位一次（防止上面任何一步被 ROM 的属性触发器改回 0）
-setprop service.bootanim.exit 1 2>/dev/null
+# ④ 原厂回填（关键）：处理 metamodule / systemless overlay
+#    拆完 bind 后若真实路径仍等于自研包大小，说明还有一层系统级挂载。
+#    用安装期保存的原厂备份盖住它，让私有 bootanimation 实现也读到原厂。
+RESTORE="$CFG/backup/bootanimation.zip"
+: > "$CFG/restore.bound" 2>/dev/null
+RN=0
+if [ "$SZ" -gt 0 ] && [ -f "$RESTORE" ] && [ -f "$CFG/paths.state" ]; then
+  while read -r f; do
+    [ -f "$f" ] || continue
+    [ "$(stat -c %s "$f" 2>/dev/null)" != "$SZ" ] && continue
+    if mount -o bind "$RESTORE" "$f" 2>/dev/null; then
+      echo "$f" >> "$CFG/restore.bound"
+      RN=$((RN+1))
+    fi
+  done < "$CFG/paths.state"
+fi
 
-# ⑤ 写状态，诊断里能看到「覆盖只在开机阶段存在」
+# ⑤ 再复位一次（防止上面任何一步被 ROM 的属性触发器改回 0）
+setprop service.bootanim.exit 1 2>/dev/null
+setprop debug.sf.nobootanimation 1 2>/dev/null
+
+# ⑥ 写状态，诊断里能看到「覆盖只在开机阶段存在」
 AT=$(cat "$CFG/bind.at" 2>/dev/null || echo 未知)
 {
   echo "released_at=$(date '+%m-%d %H:%M:%S')"
   echo "bound_at=$AT"
   echo "exit_flag=1"
+  echo "nobootanimation=1"
+  echo "restore_layers=$RN"
   echo "layers_cleared=$HAD_LAYERS"
 } > "$CFG/release.state" 2>/dev/null
 
-echo "[AuroraRelease] 已释放全部 bind 层并复位退出标志（防亮屏/解锁误显示）"
+echo "[AuroraRelease] 已释放全部 bind、回填 $RN 层原厂、置 nobootanimation=1（只在开机播一次）"

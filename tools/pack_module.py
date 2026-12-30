@@ -188,6 +188,16 @@ def selfcheck(path, magisk=False):
     assert "trap 'stop' 0" in z.read('bin/preview.sh').decode('utf-8','ignore'), '预览缺少 trap 异常收尾'
     assert 'bin/release.sh' in z.read('boot-completed.sh').decode('utf-8','ignore'), 'boot-completed 未复用统一收尾'
     assert 'bin/release.sh' in z.read('uninstall.sh').decode('utf-8','ignore'), '卸载未复用统一收尾'
+    # v2.0.0 只在开机播一次：官方开关 + 原厂回填 + 常驻看门
+    _rel = z.read('bin/release.sh').decode('utf-8','ignore')
+    assert 'debug.sf.nobootanimation 1' in _rel, '统一收尾未置官方禁播开关'
+    assert 'restore.bound' in _rel, '统一收尾未做原厂回填（metamodule overlay 仍会显示）'
+    _pf = z.read('post-fs-data.sh').decode('utf-8','ignore')
+    assert 'debug.sf.nobootanimation 0' in _pf, '开机前未复位禁播开关（下次开机动画会消失）'
+    assert 'restore.bound' in _pf, '开机前未拆原厂回填层'
+    _pv = z.read('bin/preview.sh').decode('utf-8','ignore')
+    assert 'debug.sf.nobootanimation 0' in _pv and 'debug.sf.nobootanimation 1' in _pv, '预览未临时放开并置回禁播开关'
+    assert 'watchdog=on' in z.read('service.sh').decode('utf-8','ignore'), '默认守护关闭时常驻看门缺失'
     assert '一键诊断' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板'
     for ic in ['icons/action.png', 'icons/webui.png']:
         assert ic in names and z.read(ic)[:8] == b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic
