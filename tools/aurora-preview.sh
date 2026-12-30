@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 极光开机动画 · 独立临时 root / 软重启即时预览（未刷模块也能用）
 #
-# v1.7.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
+# v1.8.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
 #  AOSP bootanimation 按固定顺序读 /apex > /product > /oem > /system 下第一个存在的
 #  bootanimation.zip；且 service.bootanim.exit=1 会让手动拉起的动画立刻退出。
 #  正确顺序（AOSP FORMAT.md）：bind 到真实路径 → service.bootanim.exit 0 → ctl.start bootanim

@@ -27,7 +27,7 @@ button.gray{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);c
 .out{background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:10px;font:11px/1.65 ui-monospace,SFMono-Regular,monospace;color:#9FE8C8;min-height:56px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .foot{font-size:11px;color:#88A8B8;line-height:1.8;margin-top:6px}.st{font-size:12px;color:#CFE4EE;line-height:1.9}
 </style></head><body>
-<div class="hd"><div><h1>极光开机动画</h1><div class="sub">AuroraBootAnim · 4 套自制 360×800 / 30fps / 96 帧</div></div><span class="badge" id="ver">v1.7.0 · WebUI</span></div>
+<div class="hd"><div><h1>极光开机动画</h1><div class="sub">AuroraBootAnim · 4 套自制 360×800 / 30fps / 96 帧</div></div><span class="badge" id="ver">v1.8.0 · WebUI</span></div>
 
 <div class="card"><div class="sec">① 选一套动画</div><div class="k" id="cur">当前预设：读取中…</div><div class="grid" id="grid"></div><div class="foot">「设为开机动画」重启后生效；「立即预览」用 AOSP 调试通道随点随播；「软重启并播放」软重启后自动播一次。</div></div>
 
@@ -66,7 +66,7 @@ button.gray{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05);c
   <button data-act="probe">重新探测路径</button><button data-act="bind">重新探测并绑定</button><button class="gray" data-act="unbind">解除绑定</button>
 </div>
 <div class="foot">bootanim 在 SurfaceFlinger 后立刻按固定顺序读 zip（/apex &gt; /product &gt; /oem &gt; /system），AOSP 没有 debug.bootanimation.path 属性，late_start 的 service.sh 也太晚。<b>本版在 post-fs-data（开机动画前）bind 到探测出的真实路径</b>，不依赖 metamodule、不改分区，重启自动消失。装了 Hybrid Mount 时 systemless 覆盖同样可用。<br>
-<b>v1.7.0 防误触发</b>：开机完成后 boot-completed.sh 会释放 bind 并复位
+<b>v1.8.0 防误触发</b>：开机完成后 boot-completed.sh 会释放 bind 并复位
 service.bootanim.exit，自动播放守护默认关闭；解锁/亮屏不会再突然冒出动画。</div></div>
 
 <div class="card"><div class="sec">④ 输出</div><div class="out" id="out">就绪。点上面的按钮即可执行（KernelSU WebUI 的 root shell 通道）。</div><div class="row" style="margin-top:8px"><button class="gray" data-act="clear">清空输出</button><button class="gray" data-act="help">命令速查</button></div></div>

@@ -63,21 +63,32 @@ for p in PRESETS:
                 bad(im.size != (W, H), '%s 尺寸与 desc.txt 不符: %s' % (p, n))
     except ImportError:
         pass
-    # v1.6.0 循环无缝数值验证：与内部相邻帧差异同量级，且相位端点(ph=1)与 ph=0 逐像素一致
+    # v1.8.0 防卡顿量化：单帧 PNG 体积、包体积、帧间差（高频闪烁/全屏重绘会让开机掉帧）
+    _pngs = [i for i in inf if i.filename.endswith('.png')]
+    _avg = sum(i.file_size for i in _pngs) / len(_pngs) / 1024
+    _peak = max(i.file_size for i in _pngs) / 1024
+    bad(_avg > 90, '%s 单帧均值 %.0fKB 超过 90KB（开机 30fps 易掉帧）' % (p, _avg))
+    bad(_peak > 105, '%s 单帧峰值 %.0fKB 超过 105KB' % (p, _peak))
+    bad(os.path.getsize(f) > 8 * 1024 * 1024, '%s 动画包超过 8MB 轻量化上限' % p)
+    # v1.6.0 循环无缝数值验证 + v1.8.0 帧间平缓度
     try:
         import numpy as _np
         sys.path.insert(0, os.path.join(root, 'tools'))
         import gen_frames as _gf
         _theme = p
         _f = lambda i: _np.asarray(_gf.frame(_theme, i, _gf.N_LOOP, True), dtype=_np.float32)
-        f0, f58, f59, f60 = _f(0), _f(58), _f(59), _f(60)
+        _all = [_f(i) for i in range(_gf.N_LOOP)]
+        _step = _np.mean([_np.abs(_all[i + 1] - _all[i]).mean() for i in range(_gf.N_LOOP - 1)])
+        bad(_step > 4.0, '%s 帧间差 %.2f 过大（高频闪烁/全屏重绘，观感不流畅）' % (p, _step))
+        f0, f58, f59, f60 = _all[0], _all[58], _all[59], _f(60)
         d_phase = _np.abs(f0 - f60).mean()
         d_jump = _np.abs(f59 - f0).mean()
         d_inner = _np.abs(f59 - f58).mean()
         bad(d_phase > 0.5, '%s 循环相位非 2π 整数倍（端点差 %.2f）' % (p, d_phase))
         bad(d_jump > d_inner * 1.8 + 1.0,
             '%s 循环回环跳变突兀（%.2f vs 内部 %.2f）' % (p, d_jump, d_inner))
-        print('  %-8s 无缝: 端点差 %.3f, 回环/相邻 %.2f' % (p, d_phase, d_jump / max(.01, d_inner)))
+        print('  %-8s 轻量: 单帧 %.0fKB/峰 %.0fKB, 帧间差 %.2f, 无缝 %.3f (回环/相邻 %.2f)' %
+              (p, _avg, _peak, _step, d_phase, d_jump / max(.01, d_inner)))
     except ImportError:
         pass
     print('bootanimation %-8s: %d 帧, %dx%d @ %dfps, STORED, %.2f MB' %

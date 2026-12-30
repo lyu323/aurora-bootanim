@@ -24,8 +24,9 @@ chmod 755 "$MODPATH/bin/bootanim.sh" "$MODPATH/bin/preview.sh" "$MODPATH/bin/sof
 sh "$MODPATH/bin/mount.sh" probe >/dev/null 2>&1
 [ -f "$CFG/action.conf" ] || printf 'ACTION=cycle\n' > "$CFG/action.conf" 2>/dev/null
 
-ui_print " 极光开机动画 AuroraBootAnim v1.7.0"
+ui_print " 极光开机动画 AuroraBootAnim v1.8.0"
 ui_print " - 360x800 / 30fps，96 帧/套，ZIP 为存储模式"
+ui_print " - v1.8.0 轻量化：单帧 ~62KB（旧版 ~148KB），开机更流畅不卡顿"
 ui_print " - post-fs-data 早期 bind 覆盖真实路径（不依赖 metamodule）"
 ui_print " - 探测到 $(wc -l < "$CFG/paths.state" 2>/dev/null || echo 0) 个候选动画路径，见 WebUI 诊断"
 ui_print " - 原动画已备份至 /data/adb/aurora_bootanim/backup/"
@@ -41,4 +42,4 @@ ui_print " - 更新检查：module.prop 的 updateJson 已配置，管理器可�
 ui_print " - WebUI 一键诊断：可见真实路径 / bind 状态 / 早期阶段 / zygote / 守护心跳"
 ui_print " - 防误触发：开机完成后自动释放 bind 并复位退出标志"
 ui_print " - 自动播放默认关闭（0 推荐 / 1 完整软重启才播 / 2 限时）；想看请点「软重启并播放」"
-ui_print " - 精细化动画：沿路径流光点 / 星尘 / 逐字符亮度波 / HUD 实时读数"
+ui_print " - 视觉重做：低频柔光 + 对称几何徽标 + 进场逐段描边，干净精致"

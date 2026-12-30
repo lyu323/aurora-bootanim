@@ -42,14 +42,14 @@ system/media/bootanimation.zip       安装即生效的 systemless 覆盖文件
         （status / verify / revert / preview / list 亦可）。
 更新检查：module.prop 配了 updateJson，管理器会自动显示「更新」按钮。
 
-【为什么之前开机/软重启还是原厂动画】（详见末尾「v1.7.0 为什么之前刷了没效果」）
+【为什么之前开机/软重启还是原厂动画】（详见末尾「v1.8.0 为什么之前刷了没效果」）
 第一屏的 iQOO 字样是厂商 bootloader / splash 分区画面，任何模块都改不了；
 本模块只换第二屏 bootanimation。真因是 AOSP 没有 debug.bootanimation.path、
 service.sh 时机太晚、KSU 3.x 的 system/ 挂载依赖 metamodule 三条叠加。
 现在的生效通道是 post-fs-data.sh 的早期 bind（见末尾）。
 
 软重启（ctl.restart zygote）不重走开机流程，bootanim 不会自动拉起 →
-【v1.7.0】自动播放守护默认关闭，避免锁屏解锁 / 亮屏时误播动画：
+【v1.8.0】自动播放守护默认关闭，避免锁屏解锁 / 亮屏时误播动画：
 旧版靠 zygote pid 变化或 init.svc.zygote 恢复就播，部分 ROM 在解锁、亮屏、
 退出省电时会让这些信号抖动，于是「莫名其妙显示动画」。
 现在：① 默认 SOFTBOOT_GUARD=0；② 开启后只认 sys.boot_completed 走完
@@ -73,7 +73,7 @@ OTA 升级前请先卸载本模块。卡开机时在管理器里禁用本模块�
 （GitHub 仓库单文件上限 100MB，故拆分）。KSU 管理器请刷 FLASH-THIS-*.zip，
 不要刷 MAGISK-ONLY 包；全集包 NOT-A-MODULE-*-bundle.zip 只是取文件用，任何管理器都不要刷。
 
-【v1.7.0 为什么之前刷了没效果 / 现在怎么生效】
+【v1.8.0 为什么之前刷了没效果 / 现在怎么生效】
 AOSP 的 bootanimation 没有 debug.bootanimation.path 属性，它按
 /apex > /product > /oem > /system 的固定顺序读第一个存在的 bootanimation.zip；
 而且 bootanim 在 SurfaceFlinger 之后、Zygote 之前就被拉起，late_start 的 service.sh
@@ -90,9 +90,19 @@ early_state；或终端 sh bin/mount.sh status。
 若 bound_count=0：在 WebUI 点「重新探测并绑定」，或完整重启一次（安全模式、
 late-load 下 post-fs-data 不会执行）。
 
-【v1.7.0 动画与防误触发】
+【v1.8.0 动画与防误触发】
 动画精细化：沿螺旋/星云臂运行的流光点、64 颗低亮度星尘、逐字符错峰亮度波、
 HUD 实时读数（LOAD / SYS READY）、柔和心跳包络与三段渐隐拖尾；
 所有新增相位仍是 2π 整数倍，循环逐帧无缝由门禁数值断言守护。
 开机动画只在「完整开机」时显示一次；开机后自动释放覆盖，不会在
 锁屏解锁、亮屏、SurfaceFlinger 重启时突然冒出来。下次完整开机自动重挂。
+
+【v1.8.0 流畅度与精致度】
+卡顿根因：旧版单帧 PNG ~148KB、4 套合计 ~55MB，且每帧几乎全屏都在变，
+开机时与系统服务抢 IO / GPU 纹理上传带宽，30fps 下容易掉帧；大量星尘、
+拖尾、数字等高频细节也让画面显杂乱。
+本版：去掉高频碎元素，改大面积低频柔光 + 干净对称几何徽标；底色色阶量化
+让 PNG 滤波更有效；运动改缓慢低频；PNG 用 optimize 编码。
+结果：单帧 56~68KB（-58%）、单套包 5.4~6.4MB、解码 2.8~3.0ms、
+平均帧间差 1.35~2.05（旧版 6.7~9.3）；仍是 30fps / 96 帧、循环逐帧无缝。
+另修了底部进度条横穿标题的历史 bug。门禁与 CI 已加量化护栏防退化。

@@ -89,5 +89,9 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   使亮屏/解锁/SurfaceFlinger 重启时不再出现自研动画；下次完整开机 `post-fs-data.sh`
   自动重挂。`service.sh` 开启守护时只认完整软重启周期；`preview.sh` 加互斥锁并严格收尾。
   门禁对以上 8 点均有断言。
+- v1.8.0 轻量化：`tools/gen_frames.py` 对底色与最终混合结果做色阶量化、
+  以 `optimize=True, compress_level=9` 编码 PNG；这些是构建期绘制参数，
+  不改动模块内任何运行时脚本。门禁新增单帧均值 <90KB / 峰值 <105KB /
+  单套包 <8MB / 平均帧间差 <4.0 的防卡顿断言。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。
