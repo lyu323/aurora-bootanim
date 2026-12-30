@@ -31,6 +31,7 @@ echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 
 echo "exit_flag=$(getprop service.bootanim.exit 2>/dev/null)"
 echo "nobootanimation=$(getprop debug.sf.nobootanimation 2>/dev/null)（1=开机后禁播，正常）"
 echo "restore_layers=$([ -f "$CFG/restore.bound" ] && wc -l < "$CFG/restore.bound" || echo 0)"
+echo "early_check=$([ -f "$CFG/early.check" ] && tr '\n' ' ' < "$CFG/early.check" || echo 无自检记录)"
 echo "preview_lock=$([ -d "$CFG/preview.lock" ] && echo 占用中 || echo 空闲)"
 echo "release_state=$([ -f "$CFG/release.state" ] && tr '\n' ' ' < "$CFG/release.state" || echo 未收尾)"
 echo "bind_at=$([ -f "$CFG/bind.at" ] && cat "$CFG/bind.at" || echo 未记录)"
@@ -53,7 +54,8 @@ if [ "$(getprop service.bootanim.exit 2>/dev/null)" = "0" ]; then
 fi
 if [ -f "$CFG/release.state" ]; then
   echo "✔ 统一收尾已执行（service.sh 跨 KSU/Magisk 通用，不依赖 boot-completed.sh）"
-  echo "✔ 低频保险看门常驻（默认守护关闭时也运行，30s 巡检两个标志）"
+  echo "✔ 低频保险看门常驻（默认守护关闭时也运行，开机完成后巡检两个标志）"
+  echo "✔ 重启生效链：sh bin/verifyboot.sh 可看 bound_ok 与完整判定"
 fi
 if [ -f "$CFG/boot.state" ] && grep -q '^bind_released_at=' "$CFG/boot.state" 2>/dev/null; then
   echo "✔ 开机后 bind 已按预期释放（防亮屏/解锁误显示），下次完整开机自动重挂"

@@ -40,7 +40,12 @@ if [ ! -f "$CFG/backup/bootanimation.zip" ]; then
 fi
 
 # 4) 开机动画前完成 systemless bind 覆盖（不依赖 metamodule、不改分区）
+#    v2.1.0：改用强制模式 + 内容指纹。旧版「大小相同就跳过」在 metamodule
+#    overlay / 原厂回填层存在时会误判，跳过本次 bind → 硬重启后仍是原厂动画。
 echo "$(date '+%m-%d %H:%M:%S')" > "$CFG/bind.at" 2>/dev/null
-sh "$MODDIR/bin/mount.sh" bind 2>/dev/null
+sh "$MODDIR/bin/mount.sh" bind-force 2>/dev/null
+
+# 5) 挂完立刻自检，确认真实路径读到的确实是自研包（写 early.check）
+sh "$MODDIR/bin/mount.sh" verify-boot 2>/dev/null
 
 echo "post_fs_data done $(date '+%m-%d %H:%M:%S')" > "$CFG/early.state" 2>/dev/null

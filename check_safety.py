@@ -101,7 +101,7 @@ mn = m.namelist()
 for need in ['module.prop', 'customize.sh', 'uninstall.sh', 'bin/bootanim.sh', 'bin/preview.sh',
              'config/bootanim.conf', 'webroot/index.html', 'system/media/bootanimation.zip',
              'HOW_TO_FLASH.txt', 'action.sh', 'service.sh', 'boot-completed.sh', 'bin/softboot.sh',
-             'bin/release.sh']:
+             'bin/release.sh', 'bin/verifyboot.sh']:
     bad(need not in mn, '模块缺少 ' + need)
 # ksud: zip_extract_file_to_memory(zip, "module.prop") —— 名字必须精确可提取
 bad('module.prop' not in mn, '根目录 module.prop 不可按名提取（ksud 会报 specified file not found in archive）')
@@ -233,6 +233,18 @@ bad('nobootanimation=' not in m.read('bin/diag.sh').decode('utf-8','ignore'),
     '诊断未展示禁播开关状态')
 bad('restore_layers=' not in m.read('bin/diag.sh').decode('utf-8','ignore'),
     '诊断未展示原厂回填层数')
+# v2.1.0 硬重启生效链
+_ms2 = m.read('bin/mount.sh').decode('utf-8','ignore')
+bad('cksum' not in _ms2 or 'sig()' not in _ms2, 'mount.sh 未改用内容指纹')
+bad('bind-force' not in _ms2 or 'verify-boot' not in _ms2, '缺少强制重挂/早期自检')
+_pfs2 = m.read('post-fs-data.sh').decode('utf-8','ignore')
+bad('bind-force' not in _pfs2 or 'verify-boot' not in _pfs2, '开机早期未强制重挂+自检')
+bad('sys.boot_completed' not in m.read('bin/release.sh').decode('utf-8','ignore'),
+    'release.sh 缺少开机完成门控（会在动画播放中禁播）')
+bad('cur_boot" = "1' not in _sv2, '常驻看门缺少开机完成门控')
+bad('bin/verifyboot.sh' not in mn, '缺少重启生效链自检脚本')
+bad('early_check=' not in m.read('bin/diag.sh').decode('utf-8','ignore'),
+    '诊断未展示开机早期自检结果')
 bad('boot-completed.sh' not in mn, '模块缺少 boot-completed.sh 官方开机完成钩子')
 bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv, '守护缺少完整软重启周期状态机')
 bad('guard.state' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态')

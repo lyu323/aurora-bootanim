@@ -55,14 +55,19 @@ while :; do
   [ "$cooldown" -gt 0 ] && cooldown=$((cooldown-1))
   cur_boot=$(bootval)
 
-  # (a) 保险看门：只在 bootanim 没运行时复位标志，避免打断用户主动预览
-  svc=$(getprop init.svc.bootanim 2>/dev/null)
-  case "$svc" in running|stopping|restarting) ;; *)
-    [ "$(getprop service.bootanim.exit 2>/dev/null)" = "0" ] && setprop service.bootanim.exit 1 2>/dev/null
-    nb=$(getprop debug.sf.nobootanimation 2>/dev/null)
-    [ "$nb" != "1" ] && setprop debug.sf.nobootanimation 1 2>/dev/null
-    ;;
-  esac
+  # (a) 保险看门：v2.1.0 加 sys.boot_completed=1 门控。
+  #     若 late_start service 在 bootanim 播放前就跑起来，不看门控地置
+  #     nobootanimation=1 会把本次开机动画直接掐掉（「重启没效果」的成因之一）。
+  #     只在开机完成、且 bootanim 没运行时复位标志，也不打断主动预览。
+  if [ "$cur_boot" = "1" ]; then
+    svc=$(getprop init.svc.bootanim 2>/dev/null)
+    case "$svc" in running|stopping|restarting) ;; *)
+      [ "$(getprop service.bootanim.exit 2>/dev/null)" = "0" ] && setprop service.bootanim.exit 1 2>/dev/null
+      nb=$(getprop debug.sf.nobootanimation 2>/dev/null)
+      [ "$nb" != "1" ] && setprop debug.sf.nobootanimation 1 2>/dev/null
+      ;;
+    esac
+  fi
 
   # (b) 可选自动播放：只认 sys.boot_completed 完整 1→0→1 周期
   #     亮屏/解锁时该值恒为 1，绝不触发；无 zygote/pid 抖动判定分支。

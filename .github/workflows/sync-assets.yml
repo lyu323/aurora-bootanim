@@ -21,7 +21,7 @@ jobs:
         run: |
           set -e
           mkdir -p sync
-          gh release download v2.0.0 -D sync
+          gh release download v2.1.0 -D sync
           (cd sync && sha256sum -c SHA256SUMS.txt)
           # GitHub 仓库单文件上限 100MB：超大的资产不进 raw 备用通道
           BIG=$(find sync -maxdepth 1 -type f -size +95M -printf '%f\n')
@@ -47,7 +47,7 @@ jobs:
           find . -maxdepth 2 -type f ! -path './.git/*' ! -path './sync/*' -delete
           mkdir -p assets
           mv sync/* assets/
-          printf '# apk-assets\n\n极光开机动画 v2.0.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
+          printf '# apk-assets\n\n极光开机动画 v2.1.0 发布资产的备用 raw 通道（逐字节同 Release）。\n' > README.md
           git add -f assets README.md
-          git commit -m "sync: v2.0.0 发布资产备用通道"
+          git commit -m "sync: v2.1.0 发布资产备用通道"
           git push -f origin apk-assets

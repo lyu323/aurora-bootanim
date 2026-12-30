@@ -39,6 +39,7 @@ SOURCES = [
     'bin/diag.sh',
     'bin/mount.sh',
     'bin/release.sh',
+    'bin/verifyboot.sh',
     'config/bootanim.conf',
     'webroot/index.html',
     'HOW_TO_FLASH.txt',
@@ -198,6 +199,16 @@ def selfcheck(path, magisk=False):
     _pv = z.read('bin/preview.sh').decode('utf-8','ignore')
     assert 'debug.sf.nobootanimation 0' in _pv and 'debug.sf.nobootanimation 1' in _pv, '预览未临时放开并置回禁播开关'
     assert 'watchdog=on' in z.read('service.sh').decode('utf-8','ignore'), '默认守护关闭时常驻看门缺失'
+    # v2.1.0 硬重启生效链
+    _ms = z.read('bin/mount.sh').decode('utf-8','ignore')
+    assert 'sig()' in _ms and 'cksum' in _ms, 'mount.sh 未改用内容指纹'
+    assert 'bind-force' in _ms and 'verify-boot' in _ms, '缺少强制重挂/早期自检子命令'
+    assert 'stat -c %s "$f" 2>/dev/null)" = "$(stat -c %s "$ZIP"' not in _ms, '仍靠大小相同跳过（会误判）'
+    _pfs = z.read('post-fs-data.sh').decode('utf-8','ignore')
+    assert 'bind-force' in _pfs and 'verify-boot' in _pfs, '开机早期未强制重挂+自检'
+    assert 'bin/verifyboot.sh' in names, '缺少重启生效链自检脚本'
+    assert 'sys.boot_completed' in z.read('bin/release.sh').decode('utf-8','ignore'), 'release 缺少开机完成门控'
+    assert 'cur_boot" = "1' in z.read('service.sh').decode('utf-8','ignore'), '看门缺少开机完成门控'
     assert '一键诊断' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板'
     for ic in ['icons/action.png', 'icons/webui.png']:
         assert ic in names and z.read(ic)[:8] == b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic

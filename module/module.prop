@@ -1,9 +1,9 @@
 id=aurora_bootanim
 name=极光开机动画 AuroraBootAnim
-version=v2.0.0
-versionCode=200
+version=v2.1.0
+versionCode=210
 author=lyu323
-description=4 套自制 360x800/30fps 电影感精致动画；官方禁播开关+原厂回填+常驻看门，只在开机播一次；开机后自动释放 bind、默认关闭自动播放，防亮屏/解锁误显示；post-fs-data 早期 bind 真实动画路径（不依赖 metamodule）、执行/WebUI 切换与更新检查、软重启守护；写前备份原动画、随时切换还原
+description=4 套自制 360x800/30fps 电影感精致动画；硬重启生效链加固：内容指纹强制重挂+早期自检+开机完成门控；开机后自动释放 bind、默认关闭自动播放，防亮屏/解锁误显示；post-fs-data 早期 bind 真实动画路径（不依赖 metamodule）、执行/WebUI 切换与更新检查、软重启守护；写前备份原动画、随时切换还原
 actionIcon=icons/action.png
 webuiIcon=icons/webui.png
 updateJson=https://raw.githubusercontent.com/lyu323/aurora-bootanim/main/update.json

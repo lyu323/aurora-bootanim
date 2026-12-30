@@ -112,5 +112,13 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
   两个标志；`preview.sh` / 独立预览脚本播放前临时置 0、`stop()` 置回 1。
   `uninstall.sh` 与 `customize.sh` 拆回填层并复位开关 0。
   门禁对以上各点均有断言。
+- v2.1.0 硬重启生效链：`mount.sh` 的 `sig()` 用 `cksum`（toybox 自带）
+  生成 CRC+字节数指纹，不可用时回退 `stat -c %s`；`bind-force` 先 `unbind_all`
+  拆本模块旧层再逐个 bind，`verify-boot` 只读比对指纹并写 `early.check`。
+  `post-fs-data.sh` 依次调用 `bind-force` 与 `verify-boot`。
+  `release.sh` 开头检查 `sys.boot_completed=1` 才继续（否则不拆不置、直接退出），
+  二次巡检与 `restore.bound` 回填同样用指纹；`service.sh` 看门只在
+  `cur_boot=1` 时巡检两个标志。`bin/verifyboot.sh` 纯只读探测 + 自身状态文件，
+  不挂载、不 setprop、不联网、不写系统分区。门禁对以上各点均有断言。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

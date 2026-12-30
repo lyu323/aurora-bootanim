@@ -30,6 +30,24 @@ case "$MOD" in /data/adb/modules/*) ;; *) MOD=/data/adb/modules/aurora_bootanim 
 CFG=/data/adb/aurora_bootanim
 mkdir -p "$CFG" 2>/dev/null
 
+# v2.1.0 门控：绝不在开机完成前禁播。
+#   v2.0.0 的 release.sh 一被调用就置 debug.sf.nobootanimation=1 / exit=1。
+#   若 KSU 的 boot-completed.sh 触发早于本次 bootanim 播完，或用户在开机阶段
+#   点了 WebUI「立即收尾」，本次开机动画会被当场掐掉 —— 表现就是
+#   「硬重启 / 重启之后没效果」。只有 sys.boot_completed=1 才允许收尾。
+if [ "$(getprop sys.boot_completed 2>/dev/null)" != "1" ]; then
+  echo "[AuroraRelease] 开机未完成，拒绝收尾（避免禁播本次开机动画）"
+  exit 0
+fi
+
+# 内容指纹（与 mount.sh 的 sig 同口径）：cksum 优先，回退大小
+sig() {
+  [ -f "$1" ] || return 1
+  o=$(cksum "$1" 2>/dev/null) || o=''
+  if [ -n "$o" ]; then echo "$o" | cut -d' ' -f1-2 | tr ' ' ':'
+  else stat -c 'size:%s' "$1" 2>/dev/null; fi
+}
+
 # 记录本次是否真的存在本模块的 bind 层（清零前取样，供二次巡检门控）
 HAD_LAYERS=0
 [ -s "$CFG/bind.state" ] && HAD_LAYERS=1
@@ -54,24 +72,25 @@ rmdir "$CFG/preview.lock" 2>/dev/null
 [ -f "$MOD/bin/mount.sh" ] && sh "$MOD/bin/mount.sh" unbind >/dev/null 2>&1
 
 # ③ 二次巡检：仅当本次确实存在本模块的 bind 层时才做，避免误拆系统 overlay
-SZ=$(stat -c %s "$MOD/system/media/bootanimation.zip" 2>/dev/null || echo 0)
-if [ "$HAD_LAYERS" = "1" ] && [ "$SZ" -gt 0 ] && [ -f "$CFG/paths.state" ]; then
+WANT=$(sig "$MOD/system/media/bootanimation.zip" 2>/dev/null)
+if [ "$HAD_LAYERS" = "1" ] && [ -n "$WANT" ] && [ -f "$CFG/paths.state" ]; then
   while read -r f; do
     [ -f "$f" ] || continue
-    [ "$(stat -c %s "$f" 2>/dev/null)" = "$SZ" ] && umount "$f" 2>/dev/null
+    [ "$(sig "$f" 2>/dev/null)" = "$WANT" ] && umount "$f" 2>/dev/null
   done < "$CFG/paths.state"
 fi
 
 # ④ 原厂回填（关键）：处理 metamodule / systemless overlay
-#    拆完 bind 后若真实路径仍等于自研包大小，说明还有一层系统级挂载。
+#    拆完 bind 后若真实路径内容仍等于自研包，说明还有一层系统级挂载。
 #    用安装期保存的原厂备份盖住它，让私有 bootanimation 实现也读到原厂。
+#    v2.1.0 改用内容指纹，不再靠大小相等猜测。
 RESTORE="$CFG/backup/bootanimation.zip"
 : > "$CFG/restore.bound" 2>/dev/null
 RN=0
-if [ "$SZ" -gt 0 ] && [ -f "$RESTORE" ] && [ -f "$CFG/paths.state" ]; then
+if [ -n "$WANT" ] && [ -f "$RESTORE" ] && [ -f "$CFG/paths.state" ]; then
   while read -r f; do
     [ -f "$f" ] || continue
-    [ "$(stat -c %s "$f" 2>/dev/null)" != "$SZ" ] && continue
+    [ "$(sig "$f" 2>/dev/null)" != "$WANT" ] && continue
     if mount -o bind "$RESTORE" "$f" 2>/dev/null; then
       echo "$f" >> "$CFG/restore.bound"
       RN=$((RN+1))

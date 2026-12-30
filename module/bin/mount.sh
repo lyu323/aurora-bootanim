@@ -61,18 +61,35 @@ probe() {
   cat "$STATE" >&2
 }
 
+# v2.1.0：内容指纹替代「大小相同即跳过」
+# 旧判断 stat -c %s 相等就认为 metamodule 已挂同一文件而跳过。在 v2.0.0 引入
+# 原厂回填 / systemless overlay 后不再可靠：原厂包可能与自研包恰好同大小、
+# overlay 挂的可能是上一次的旧预设、或回填层还没拆干净 —— 任何一次误判都让
+# 开机早期不执行 bind，表现为「完整重启 / 硬重启后还是原来的动画」。
+# cksum 是 Android toybox 自带，输出 CRC+字节数；不可用时退回大小。
+sig() {
+  [ -f "$1" ] || return 1
+  o=$(cksum "$1" 2>/dev/null) || o=''
+  if [ -n "$o" ]; then
+    echo "$o" | cut -d' ' -f1-2 | tr ' ' ':'
+  else
+    stat -c 'size:%s' "$1" 2>/dev/null
+  fi
+}
+
 # 只 bind 到「真实存在」的目标文件，绝不新建文件、绝不 remount 分区
 bind_all() {
   FORCE=${1:-0}
   [ -f "$ZIP" ] || { echo "源动画缺失：$ZIP" >&2; return 1; }
   [ -f "$STATE" ] || probe
+  WANT=$(sig "$ZIP")
+  [ "$FORCE" = "1" ] && unbind_all >/dev/null 2>&1   # 先拆本模块旧层，避免叠加
   : > "$BOUND" 2>/dev/null
   n=0
   while read -r f; do
     [ -f "$f" ] || continue
-    # 非强制时：已由 metamodule 挂上同一文件则跳过（避免重复叠加）。
-    # remount/apply 用 FORCE=1 强制重挂，避免 cp -f 换 inode 后 bind 仍指旧文件。
-    if [ "$FORCE" = "0" ] && [ "$(stat -c %s "$f" 2>/dev/null)" = "$(stat -c %s "$ZIP" 2>/dev/null)" ]; then
+    # 非强制时：内容指纹真的一致才跳过（大小相同不算）
+    if [ "$FORCE" = "0" ] && [ "$(sig "$f" 2>/dev/null)" = "$WANT" ]; then
       echo "已与预设一致，跳过: $f" >&2
       continue
     fi
@@ -87,6 +104,27 @@ bind_all() {
   echo "$n" > "$CFG/bind.count" 2>/dev/null
   echo "本次 bind 覆盖 $n 个路径" >&2
   return 0
+}
+
+# 开机早期自检：逐个真实路径确认当前内容确实是自研包。
+# 结果写 early.check，诊断/WebUI 能直接看出「重启没效果」是没挂上还是 ROM 没读。
+verify_boot() {
+  WANT=$(sig "$ZIP")
+  ok=0; total=0
+  : > "$CFG/early.check" 2>/dev/null
+  [ -f "$STATE" ] || probe
+  while read -r f; do
+    [ -f "$f" ] || continue
+    total=$((total+1))
+    if [ "$(sig "$f" 2>/dev/null)" = "$WANT" ]; then
+      ok=$((ok+1)); echo "OK $f" >> "$CFG/early.check"
+    else
+      echo "MISS $f" >> "$CFG/early.check"
+    fi
+  done < "$STATE"
+  echo "bound_ok=$ok/$total" >> "$CFG/early.check"
+  echo "bound_ok=$ok/$total (自研包指纹 $WANT)" >&2
+  cat "$CFG/early.check" >&2
 }
 
 unbind_all() {
@@ -117,6 +155,8 @@ status() {
 case "$1" in
   probe) probe ;;
   bind) bind_all 0 ;;
+  bind-force) bind_all 1 ;;
+  verify-boot) verify_boot ;;
   unbind) unbind_all ;;
   remount) unbind_all; bind_all 1 ;;
   status|*) status ;;

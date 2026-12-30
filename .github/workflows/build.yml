@@ -59,21 +59,21 @@ jobs:
         run: |
           set -e
           BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --verbose --print-certs out/AuroraBootAnim-v2.0.0-preview.apk | grep -E 'Verifies|Verified using v3 '
-          "$BT/aapt2" dump badging out/AuroraBootAnim-v2.0.0-preview.apk | head -3
+          "$BT/apksigner" verify --verbose --print-certs out/AuroraBootAnim-v2.1.0-preview.apk | grep -E 'Verifies|Verified using v3 '
+          "$BT/aapt2" dump badging out/AuroraBootAnim-v2.1.0-preview.apk | head -3
           (cd out && sha256sum -c SHA256SUMS.txt)
           unzip -l out/bootanimation-aurora.zip | tail -3
           ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 \
-            out/AuroraBootAnim-v2.0.0-preview.mp4
+            out/AuroraBootAnim-v2.1.0-preview.mp4
           sh -n out/aurora-preview.sh
-          python3 -c "import json;d=json.load(open('out/update.json'));assert d['versionCode']==200 and 'FLASH-THIS-' in d['zipUrl']"
+          python3 -c "import json;d=json.load(open('out/update.json'));assert d['versionCode']==210 and 'FLASH-THIS-' in d['zipUrl']"
           sh -n out/verify_module.sh
-          sh out/verify_module.sh out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip
-          # v2.0.0 早期 bind 通道断言
-          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip bin/diag.sh | grep -q 'guard.state'
-          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip webroot/index.html | grep -q 'action-set'
-          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip webroot/index.html | grep -q 'bin/diag.sh'
-          Z0=out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip
+          sh out/verify_module.sh out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip
+          # v2.1.0 早期 bind 通道断言
+          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip bin/diag.sh | grep -q 'guard.state'
+          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip webroot/index.html | grep -q 'action-set'
+          unzip -p out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip webroot/index.html | grep -q 'bin/diag.sh'
+          Z0=out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip
           unzip -l "$Z0" | grep -q 'post-fs-data.sh'
           unzip -l "$Z0" | grep -q 'bin/mount.sh'
           unzip -p "$Z0" bin/mount.sh | grep -q 'mount -o bind'
@@ -94,6 +94,15 @@ jobs:
           unzip -p "$Z0" customize.sh | grep -q 'SOFTBOOT_GUARD=0'
           unzip -p "$Z0" boot-completed.sh | grep -q 'bin/release.sh'
           unzip -p "$Z0" uninstall.sh | grep -q 'bin/release.sh'
+          unzip -p "$Z0" bin/mount.sh | grep -q 'sig()'
+          unzip -p "$Z0" bin/mount.sh | grep -q 'bind-force'
+          unzip -p "$Z0" bin/mount.sh | grep -q 'verify-boot'
+          unzip -p "$Z0" post-fs-data.sh | grep -q 'bind-force'
+          unzip -p "$Z0" post-fs-data.sh | grep -q 'verify-boot'
+          unzip -l "$Z0" | grep -q 'bin/verifyboot.sh'
+          unzip -p "$Z0" bin/release.sh | grep -q 'sys.boot_completed'
+          unzip -p "$Z0" service.sh | grep -q 'cur_boot" = "1'
+          unzip -p "$Z0" webroot/index.html | grep -q '检查重启生效链'
           unzip -p "$Z0" bin/release.sh | grep -q 'debug.sf.nobootanimation 1'
           unzip -p "$Z0" bin/release.sh | grep -q 'restore.bound'
           unzip -p "$Z0" post-fs-data.sh | grep -q 'debug.sf.nobootanimation 0'
@@ -132,20 +141,20 @@ jobs:
               assert os.path.getsize('out/bootanimation-%s.zip' % th) < 8*1024*1024, th+' zip too big'
               print(th, 'light ok:', round(sum(pngs)/len(pngs)/1024), 'KB/frame, step', round(np.mean(steps), 2))
           PYSEAM
-          unzip -p out/AuroraBootAnim-v2.0.0-preview.apk classes.dex > /tmp/pv.dex
+          unzip -p out/AuroraBootAnim-v2.1.0-preview.apk classes.dex > /tmp/pv.dex
           python3 -c "d=open('/tmp/pv.dex','rb').read(); assert b'nebula' in d and b'N E B U L A' in d; print('预览 APK 已含第四套星云')"
-          rm -rf /tmp/ksucheck && mkdir -p /tmp/ksucheck && cd /tmp/ksucheck && unzip -qo "$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip" \
+          rm -rf /tmp/ksucheck && mkdir -p /tmp/ksucheck && cd /tmp/ksucheck && unzip -qo "$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip" \
             action.sh service.sh boot-completed.sh post-fs-data.sh customize.sh uninstall.sh \
-            bin/bootanim.sh bin/preview.sh bin/softboot.sh bin/diag.sh bin/mount.sh bin/release.sh
+            bin/bootanim.sh bin/preview.sh bin/softboot.sh bin/diag.sh bin/mount.sh bin/release.sh bin/verifyboot.sh
           for f in action.sh service.sh customize.sh post-fs-data.sh bin/*.sh; do sh -n "$f" || exit 1; done
-          Z="$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip"
+          Z="$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip"
           unzip -p "$Z" webroot/index.html | grep -q 'ksu.exec'
           unzip -p "$Z" webroot/index.html | grep -q '一键诊断'
           unzip -p "$Z" service.sh | grep -q 'cooldown'
           for p in aurora abyss minimal nebula; do unzip -l "$Z" | grep -q "presets/bootanimation-$p.zip" || exit 1; done
           for i in icons/action.png icons/webui.png; do unzip -p "$Z" "$i" | head -c 4 | od -An -tx1 | tr -d ' ' | grep -q '89504e47' || exit 1; done
           cd "$GITHUB_WORKSPACE"
-          if sh out/verify_module.sh out/NOT-A-MODULE-AuroraBootAnim-v2.0.0-bundle.zip; then
+          if sh out/verify_module.sh out/NOT-A-MODULE-AuroraBootAnim-v2.1.0-bundle.zip; then
             echo "全集包不应通过模块自检"; exit 1
           fi
 
@@ -154,15 +163,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          TAG=v2.0.0
+          TAG=v2.1.0
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "极光开机动画 v2.0.0" --notes-file RELEASE_NOTES.md
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "极光开机动画 v2.1.0" --notes-file RELEASE_NOTES.md
           gh release upload "$TAG" \
-            out/FLASH-THIS-AuroraBootAnim-v2.0.0.zip \
-            out/AuroraBootAnim-v2.0.0-preview.mp4 \
-            out/AuroraBootAnim-v2.0.0-preview.apk \
-            out/NOT-A-MODULE-AuroraBootAnim-v2.0.0-bundle.zip \
+            out/FLASH-THIS-AuroraBootAnim-v2.1.0.zip \
+            out/AuroraBootAnim-v2.1.0-preview.mp4 \
+            out/AuroraBootAnim-v2.1.0-preview.apk \
+            out/NOT-A-MODULE-AuroraBootAnim-v2.1.0-bundle.zip \
             out/aurora-preview.sh out/verify_module.sh out/update.json \
-            out/MAGISK-ONLY-AuroraBootAnim-v2.0.0.zip \
+            out/MAGISK-ONLY-AuroraBootAnim-v2.1.0.zip \
             out/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --notes-file RELEASE_NOTES.md
