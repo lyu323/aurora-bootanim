@@ -85,18 +85,18 @@ jobs:
           fi
           # 动画循环首尾严格无缝：端点差 < 0.5 且回环跳变不突兀
           python3 - <<'PYSEAM'
-import sys, numpy as np
-sys.path.insert(0, 'tools')
-import gen_frames as g
-for th in ('aurora','abyss','minimal','nebula'):
-    f = lambda i: np.asarray(g.frame(th, i, g.N_LOOP, True), dtype=np.float32)
-    d_phase = np.abs(f(0)-f(60)).mean()
-    d_jump = np.abs(f(59)-f(0)).mean()
-    d_inner = np.abs(f(59)-f(58)).mean()
-    assert d_phase < 0.5, th+' phase '+str(d_phase)
-    assert d_jump < d_inner*1.8+1.0, th+' jump '+str(d_jump)+' vs '+str(d_inner)
-    print(th, 'seamless ok:', round(d_phase, 3), round(d_jump/d_inner, 2))
-PYSEAM
+          import sys, numpy as np
+          sys.path.insert(0, 'tools')
+          import gen_frames as g
+          for th in ('aurora','abyss','minimal','nebula'):
+              f = lambda i: np.asarray(g.frame(th, i, g.N_LOOP, True), dtype=np.float32)
+              d_phase = np.abs(f(0)-f(60)).mean()
+              d_jump = np.abs(f(59)-f(0)).mean()
+              d_inner = np.abs(f(59)-f(58)).mean()
+              assert d_phase < 0.5, th+' phase '+str(d_phase)
+              assert d_jump < d_inner*1.8+1.0, th+' jump '+str(d_jump)+' vs '+str(d_inner)
+              print(th, 'seamless ok:', round(d_phase, 3), round(d_jump/d_inner, 2))
+          PYSEAM
           unzip -p out/AuroraBootAnim-v1.6.0-preview.apk classes.dex > /tmp/pv.dex
           python3 -c "d=open('/tmp/pv.dex','rb').read(); assert b'nebula' in d and b'N E B U L A' in d; print('预览 APK 已含第四套星云')"
           mkdir -p /tmp/ksucheck && cd /tmp/ksucheck && unzip -qo "$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v1.6.0.zip" \
