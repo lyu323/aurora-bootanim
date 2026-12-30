@@ -115,7 +115,7 @@ jobs:
           Z="$GITHUB_WORKSPACE/out/FLASH-THIS-AuroraBootAnim-v1.7.0.zip"
           unzip -p "$Z" webroot/index.html | grep -q 'ksu.exec'
           unzip -p "$Z" webroot/index.html | grep -q '一键诊断'
-          unzip -p "$Z" service.sh | grep -q 'zygote_pid'
+          unzip -p "$Z" service.sh | grep -q 'pidof zygote64'
           for p in aurora abyss minimal nebula; do unzip -l "$Z" | grep -q "presets/bootanimation-$p.zip" || exit 1; done
           for i in icons/action.png icons/webui.png; do unzip -p "$Z" "$i" | head -c 4 | od -An -tx1 | tr -d ' ' | grep -q '89504e47' || exit 1; done
           cd "$GITHUB_WORKSPACE"
