@@ -8,7 +8,7 @@ SDK=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/data/workspace/v44/sdk}}
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
 AJ="$SDK/platforms/android-34/android.jar"
 [[ -x "$BT/aapt2" && -f "$AJ" ]] || { echo "缺少 build-tools / android-34"; exit 1; }
-VER=${APP_VERSION:-v1.6.0}
+VER=${APP_VERSION:-v1.7.0}
 OUT="$HERE/out"
 WORK=$(mktemp -d "${TMPDIR:-/dev/shm}/auroraboot.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT

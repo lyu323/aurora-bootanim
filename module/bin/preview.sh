@@ -1,6 +1,9 @@
 #!/system/bin/sh
 # 极光开机动画 · 临时 root / 软重启即时预览
 #
+# v1.7.0：加 preview.lock 互斥（防并发叠加 bind），播完严格复位
+#   service.bootanim.exit=1，避免锁屏解锁/亮屏时被系统误拉起后一直循环。
+#
 # v1.5.0 修正（之前预览"没效果"的真因）：
 #  AOSP bootanimation 没有 debug.bootanimation.path 属性，且开机完成后
 #  service.bootanim.exit=1 —— 手动 ctl.start bootanim 会被 checkExit() 立刻结束。
@@ -24,6 +27,7 @@ case "$MOD" in /data/adb/modules/*) ;; *) MOD=/data/adb/modules/aurora_bootanim 
 CFG=/data/adb/aurora_bootanim
 TMP=/data/local/aurora_bootanim_preview.zip
 PBOUND=$CFG/preview.bound
+LOCK=$CFG/preview.lock
 
 log() { echo "[AuroraPreview] $*"; }
 
@@ -64,10 +68,11 @@ unbind_tmp() {
 }
 
 stop() {
+  # 严格收尾：先置退出标志再解绑，避免残留 0 让后续 bootanim 一直循环
   setprop service.bootanim.exit 1 2>/dev/null
-  setprop debug.bootanimation.path '' 2>/dev/null
   unbind_tmp
-  log "已停止动画并解除预览 bind"
+  rmdir "$LOCK" 2>/dev/null
+  log "已停止动画并解除预览 bind，退出标志已复位"
 }
 
 status() {
@@ -98,10 +103,12 @@ case "$NAME" in
 esac
 verify_zip "$SRC" || {
   log "提示：把交付包里的 bootanimation-*.zip 放到 /sdcard/Download/ 后传完整路径，"
-  log "      或先刷入模块使用自带预设。"; exit 1; }
+  log "      或先刷入模块使用自带预设。"; rmdir "$LOCK" 2>/dev/null; exit 1; }
 
 mkdir -p "$CFG" 2>/dev/null
-cp -f "$SRC" "$TMP" 2>/dev/null || { log "复制到 /data/local 失败（需要临时 root）"; exit 1; }
+# 原子互斥锁：防止守护/手动/软重启并发进入，叠加 bind 后只 umount 一层导致动画残留
+mkdir "$LOCK" 2>/dev/null || { log "已有预览在进行，跳过本次（防叠加 bind）"; exit 0; }
+cp -f "$SRC" "$TMP" 2>/dev/null || { log "复制到 /data/local 失败（需要临时 root）"; rmdir "$LOCK" 2>/dev/null; exit 1; }
 chmod 0644 "$TMP" 2>/dev/null
 
 # 清理上一次残留（不动 post-fs-data 的开机 bind）

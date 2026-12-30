@@ -41,11 +41,13 @@ apply() {
   chmod 0644 "$DEST" 2>/dev/null
   grep -q '^PRESET=' "$CONF" 2>/dev/null && \
     sed -i "s/^PRESET=.*/PRESET=$P/" "$CONF" 2>/dev/null || echo "PRESET=$P" >> "$CONF" 2>/dev/null
-  # 源 inode 变了，重挂一次让当前 bind 也指向新预设（下次开机由 post-fs-data 自动处理）
-  sh "$MOD/bin/mount.sh" remount >/dev/null 2>&1
-  log "apply $P (remount)"
+  # v1.7.0：开机完成后 bind 已由 boot-completed.sh 释放，这里绝不重挂，
+  # 否则亮屏/解锁被系统误拉起的 bootanim 会读到自研动画（「莫名其妙显示」）。
+  # 下次完整开机由 post-fs-data.sh 用最新预设重新 bind。
+  sh "$MOD/bin/mount.sh" unbind >/dev/null 2>&1
+  log "apply $P (no remount, 防误触发)"
   echo "已切换到 $P ($(wc -c < "$DEST") bytes)"
-  echo "下次开机由 post-fs-data 早期 bind 生效；只替换第二屏开机动画，不动第一屏 splash。"
+  echo "下次完整开机由 post-fs-data 早期 bind 生效；当前不重挂，避免亮屏/解锁误显示。"
 }
 
 revert() {

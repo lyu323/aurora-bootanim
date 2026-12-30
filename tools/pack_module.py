@@ -168,8 +168,17 @@ def selfcheck(path, magisk=False):
     assert 'ctl.restart zygote' in z.read('bin/softboot.sh').decode('utf-8','ignore'), '缺少软重启播放能力'
     assert 'SOFTBOOT_GUARD' in z.read('config/bootanim.conf').decode('utf-8','ignore'), '缺少守护开关'
     assert 'boot-completed.sh' in names, '缺少开机完成钩子'
-    assert 'zygote_pid' in z.read('service.sh').decode('utf-8','ignore'), '守护缺少双信号判定'
-    assert 'guard.state' in z.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态'
+    sv = z.read('service.sh').decode('utf-8','ignore')
+    assert 'sys.boot_completed' in sv and 'was_booted' in sv, '守护缺少完整软重启周期状态机'
+    assert 'guard.state' in sv, '守护缺少心跳状态'
+    conf = z.read('config/bootanim.conf').decode('utf-8','ignore')
+    assert re.search(r'^SOFTBOOT_GUARD=0$', conf, re.M), '自动播放默认必须关闭'
+    bc = z.read('boot-completed.sh').decode('utf-8','ignore')
+    assert 'mount.sh" unbind' in bc and 'service.bootanim.exit 1' in bc, '开机完成后未释放 bind/复位退出标志'
+    assert 'preview.lock' in z.read('bin/preview.sh').decode('utf-8','ignore'), '预览缺少互斥锁'
+    _bs = z.read('bin/bootanim.sh').decode('utf-8','ignore')
+    _apply = _bs.split('revert()')[0]
+    assert 'mount.sh" remount' not in _apply, 'apply 不应重挂 bind（防亮屏/解锁误显示）'
     assert '一键诊断' in z.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板'
     for ic in ['icons/action.png', 'icons/webui.png']:
         assert ic in names and z.read(ic)[:8] == b'\x89PNG\r\n\x1a\n', '图标缺失或非 PNG: ' + ic

@@ -99,6 +99,8 @@ unbind_all() {
     done < "$BOUND"
     : > "$BOUND" 2>/dev/null
   fi
+  # 状态对齐：诊断/boot-completed 读 bind.count，解除后必须归零
+  echo 0 > "$CFG/bind.count" 2>/dev/null
   echo "已解除 bind 覆盖（挂载随重启也会自动消失）" >&2
 }
 

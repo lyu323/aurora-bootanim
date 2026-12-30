@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # 极光开机动画 · 独立临时 root / 软重启即时预览（未刷模块也能用）
 #
-# v1.5.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
+# v1.7.0：不再依赖 AOSP 不存在的 debug.bootanimation.path。
 #  AOSP bootanimation 按固定顺序读 /apex > /product > /oem > /system 下第一个存在的
 #  bootanimation.zip；且 service.bootanim.exit=1 会让手动拉起的动画立刻退出。
 #  正确顺序（AOSP FORMAT.md）：bind 到真实路径 → service.bootanim.exit 0 → ctl.start bootanim
@@ -19,6 +19,7 @@ set +e
 TMP=/data/local/aurora_bootanim_preview.zip
 BOUND=/data/local/aurora_bootanim_preview.bound
 CFG=/data/adb/aurora_bootanim
+LOCK=/data/local/aurora_bootanim_preview.lock
 
 log() { echo "[AuroraPreview] $*"; }
 
@@ -58,7 +59,8 @@ unbind_tmp() {
 stop() {
   setprop service.bootanim.exit 1 2>/dev/null
   unbind_tmp
-  log "已停止动画并解除预览 bind"
+  rmdir "$LOCK" 2>/dev/null
+  log "已停止动画并解除预览 bind，退出标志已复位"
 }
 
 status() {
@@ -88,8 +90,8 @@ case "$NAME" in
   *) SRC="$NAME" ;;
 esac
 verify_zip "$SRC" || { log "请把 bootanimation-*.zip 放到 /sdcard/Download/ 后传完整路径"; exit 1; }
-
-cp -f "$SRC" "$TMP" 2>/dev/null || { log "复制到 /data/local 失败（需要临时 root）"; exit 1; }
+mkdir "$LOCK" 2>/dev/null || { log "已有预览在进行，跳过本次（防叠加 bind）"; exit 0; }
+cp -f "$SRC" "$TMP" 2>/dev/null || { log "复制到 /data/local 失败（需要临时 root）"; rmdir "$LOCK"; exit 1; }
 chmod 0644 "$TMP" 2>/dev/null
 
 unbind_tmp

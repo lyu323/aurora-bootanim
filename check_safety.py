@@ -165,8 +165,25 @@ bad('service.bootanim.exit 0' not in m.read('bin/preview.sh').decode('utf-8','ig
 bad('mount -o bind' not in m.read('bin/preview.sh').decode('utf-8','ignore'), '预览未用 bind 真实路径通道')
 bad('boot-completed.sh' in mn and 'debug.bootanimation.path' in m.read('boot-completed.sh').decode('utf-8','ignore'), '开机完成钩子仍在用不存在的属性')
 bad('重新探测并绑定' not in m.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少绑定通道卡')
+# v1.7.0：防「锁屏解锁 / 亮屏莫名其妙显示动画」
+_conf = m.read('config/bootanim.conf').decode('utf-8','ignore')
+bad(not re.search(r'^SOFTBOOT_GUARD=0$', _conf, re.M), '自动播放守护默认必须关闭（防误触发）')
+_bc = m.read('boot-completed.sh').decode('utf-8','ignore')
+bad('mount.sh" unbind' not in _bc, '开机完成后必须释放早期 bind')
+bad('service.bootanim.exit 1' not in _bc, '开机完成后必须复位退出标志')
+_sv = m.read('service.sh').decode('utf-8','ignore')
+bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv,
+    '守护缺少「完整软重启周期」严格状态机（仅 pid 抖动会误触发）')
+bad('preview.lock' not in m.read('bin/preview.sh').decode('utf-8','ignore'),
+    '预览缺少互斥锁，并发会叠加 bind 导致动画残留')
+_ap = m.read('bin/bootanim.sh').decode('utf-8','ignore')
+bad('mount.sh" remount' in _ap.split('revert()')[0],
+    'apply 不得重挂 bind（会在亮屏/解锁误显示）')
+bad('bind_released_at' not in _bc, '开机完成钩子未记录释放状态')
+bad('防误触发' not in m.read('webroot/index.html').decode('utf-8','ignore'),
+    'WebUI 缺少防误触发说明')
 bad('boot-completed.sh' not in mn, '模块缺少 boot-completed.sh 官方开机完成钩子')
-bad('zygote_pid' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少双信号判定')
+bad('sys.boot_completed' not in _sv or 'was_booted' not in _sv, '守护缺少完整软重启周期状态机')
 bad('guard.state' not in m.read('service.sh').decode('utf-8','ignore'), '守护缺少心跳状态')
 bad('一键诊断' not in m.read('webroot/index.html').decode('utf-8','ignore'), 'WebUI 缺少诊断面板')
 bad('actionIcon=' not in prop or 'webuiIcon=' not in prop, 'module.prop 缺少按钮图标字段')

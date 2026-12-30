@@ -84,5 +84,10 @@ Magisk 兼容包只额外增加两个纯文本 META-INF 条目，不含任何二
 - v1.6.0 起 `check_safety.py` 会 import `tools/gen_frames.py` 用 numpy 数值验证
   part1 循环无缝（端点差 <0.5、回环跳变不突兀）；这是构建期只读计算，
   不影响模块内任何脚本与运行时行为。
+- v1.7.0 防误触发：`config/bootanim.conf` 默认 `SOFTBOOT_GUARD=0`（自动播放关闭）；
+  `boot-completed.sh` 在开机完成后 `umount` 掉早期 bind 并 `service.bootanim.exit 1`，
+  使亮屏/解锁/SurfaceFlinger 重启时不再出现自研动画；下次完整开机 `post-fs-data.sh`
+  自动重挂。`service.sh` 开启守护时只认完整软重启周期；`preview.sh` 加互斥锁并严格收尾。
+  门禁对以上 8 点均有断言。
 - GitHub 仓库单文件 100MB 上限：Magisk 兼容包单独发布，全集包保持 ~54MB；
   备用通道工作流会排除 >95MB 资产并写 `RAW_CHANNEL.txt` 说明。

@@ -28,6 +28,9 @@ echo "detected_paths=$([ -f "$CFG/paths.state" ] && tr '\n' ' ' < "$CFG/paths.st
 echo "bound_paths=$([ -f "$CFG/bind.state" ] && tr '\n' ' ' < "$CFG/bind.state" || echo 无)"
 echo "bound_count=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)"
 echo "early_state=$([ -f "$CFG/early.state" ] && cat "$CFG/early.state" || echo 未执行)"
+echo "exit_flag=$(getprop service.bootanim.exit 2>/dev/null)"
+echo "preview_lock=$([ -d "$CFG/preview.lock" ] && echo 占用中 || echo 空闲)"
+echo "boot_release=$([ -f "$CFG/boot.state" ] && grep '^bind_released_at=' "$CFG/boot.state" 2>/dev/null || echo 未释放)"
 BB=/data/adb/ksu/bin/busybox
 [ -x "$BB" ] || BB=''
 echo "bootanim_strings=$(${BB:+$BB }strings /system/bin/bootanimation 2>/dev/null | grep -oE '/[a-zA-Z0-9_./-]*bootanimation[^ ]*\.zip' | sort -u | tr '\n' ' ')"
@@ -35,6 +38,9 @@ echo "=== 判定 ==="
 N=$(cat "$CFG/bind.count" 2>/dev/null || echo 0)
 if [ "$N" -gt 0 ] 2>/dev/null; then
   echo "✔ 早期 bind 已覆盖 $N 个真实路径 —— 下次开机应显示自研动画"
+  echo "  开机完成后 boot-completed.sh 会释放，避免亮屏/解锁误显示"
+elif [ -f "$CFG/boot.state" ] && grep -q '^bind_released_at=' "$CFG/boot.state" 2>/dev/null; then
+  echo "✔ 开机后 bind 已按预期释放（防亮屏/解锁误显示），下次完整开机自动重挂"
 else
   echo "✘ 早期 bind 未生效：post-fs-data 未执行（安全模式 / late-load）或探测不到路径"
   echo "  处理：WebUI 点「重新探测并绑定」，或完整重启一次；不要靠 service.sh 时机"
